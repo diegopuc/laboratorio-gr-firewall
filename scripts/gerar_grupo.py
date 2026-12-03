@@ -7,6 +7,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 os.environ['DOCKER_API_VERSION'] = os.environ.get('CHATLAB_DOCKER_API_VERSION', '1.44')
 
@@ -28,6 +29,7 @@ def escolher_endereco():
                 {'interface': device['ifname'], 'ip': address['local'],
                  'gateway': device['ifname'] in default_devices}
                 for device in json.loads(result.stdout)
+                if not device['ifname'].startswith(('docker', 'br-', 'veth'))
                 for address in device.get('addr_info', []) if address.get('family') == 'inet'
             ]
         else:
@@ -96,7 +98,22 @@ def main():
         item['ports'] = [{'host_ip': str(address), 'target': 8080, 'published': str(18080 + number), 'protocol': 'tcp'}]
         services[name] = item
     output = root / 'compose.grupo.json'
-    output.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding='utf-8')
+    temp_path = None
+    try:
+        # Substituir o arquivo em vez de abri-lo para escrita também funciona
+        # quando uma execução anterior como root deixou o arquivo pertencente a root.
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=root,
+                                         prefix='.compose-grupo-', delete=False) as temp:
+            temp_path = pathlib.Path(temp.name)
+            json.dump(config, temp, ensure_ascii=False, indent=2)
+        os.replace(temp_path, output)
+    except PermissionError:
+        print(f'Não foi possível gravar a configuração em {root}.', file=sys.stderr)
+        print('Verifique se o usuário atual tem permissão de escrita na pasta do projeto e execute o menu sem sudo.', file=sys.stderr)
+        return 1
+    finally:
+        if temp_path is not None and temp_path.exists():
+            temp_path.unlink()
     print(f'Configuração criada: {output}')
     print('Painel do professor: http://127.0.0.1:18080')
     for number in range(1, args.quantidade + 1):
@@ -105,4 +122,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

@@ -4,7 +4,7 @@
 
 No Linux, `bash iniciar-grupo.sh` executa primeiro `scripts/preparar-linux.sh`. Essa preparação solicita `sudo`, habilita o serviço Docker, adiciona o usuário atual ao grupo `docker` e torna executáveis os arquivos `.sh` do projeto. O acesso ao grupo `docker` concede privilégios equivalentes aos de administrador. Se o usuário acabou de ser adicionado ao grupo, execute `newgrp docker` no terminal e inicie novamente, ou saia e entre novamente na sessão.
 
-Execute os menus como usuário normal, sem `sudo`, para que o navegador possa abrir com sua proteção de segurança ativa. Se o menu estiver como root, ele exibirá o endereço para abrir manualmente em vez de iniciar o navegador.
+Execute os menus como usuário normal, sem `sudo`, para que o navegador possa abrir com sua proteção de segurança ativa. Se uma execução antiga tiver deixado `compose.grupo.json` sem permissão de escrita, o inicializador solicita `sudo` para corrigir apenas esse arquivo. A pasta do projeto também precisa permitir escrita ao usuário. Se o menu estiver como root, ele exibirá o endereço para abrir manualmente em vez de iniciar o navegador.
 
 1. No computador escolhido para hospedar o grupo, inicie o Docker e tenha Docker Compose e Python 3 instalados. Todos devem estar na mesma rede local.
 2. No Linux, execute `bash iniciar-grupo.sh`. No Windows, execute `iniciar-grupo.bat`. Escolha **1 - Configurar e iniciar laboratório** e informe a quantidade de clientes (1 a 64) ao criar uma configuração.
