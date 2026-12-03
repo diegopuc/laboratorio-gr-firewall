@@ -235,8 +235,14 @@ class ChatTCPServer:
                 return False
             try:
                 session.sock.sendall(raw)
+                if message.get('type') in ('message', 'private_message'):
+                    logger.info('CHAT_EVENT remetente=%s destinatario=%s tipo=%s id=%s estado=encaminhado_socket',
+                                message.get('sender'), session.nickname, message.get('type'), message.get('msg_id'))
                 return True
             except OSError as exc:
+                if message.get('type') in ('message', 'private_message'):
+                    logger.info('CHAT_EVENT remetente=%s destinatario=%s tipo=%s id=%s estado=falha_envio',
+                                message.get('sender'), session.nickname, message.get('type'), message.get('msg_id'))
                 logger.debug("Erro ao enviar para %s: %s", session.addr, exc)
                 return False
 

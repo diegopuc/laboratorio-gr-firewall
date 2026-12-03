@@ -40,7 +40,8 @@ def executar(config):
         print('\nFIREWALL — TERMINAL\n1 - Listar regras e contadores\n2 - Bloquear chat\n'
               '3 - Bloquear HTTPS\n4 - Remover regra\n5 - Restaurar regras iniciais\n'
               '6 - Ativar SNAT\n7 - Desativar SNAT\n8 - Ver NAT e conexões\n'
-              '9 - Ver eventos\n10 - Observar pacotes do chat (20 segundos)\n0 - Voltar')
+              '9 - Ver eventos\n10 - Observar pacotes do chat (20 segundos)\n'
+              '11 - Acompanhar encaminhamento de mensagens\n0 - Voltar')
         try:
             option = input('Escolha: ').strip()
             if option == '0':
@@ -109,6 +110,32 @@ def executar(config):
                         print(f'A captura terminou com erro ({result.returncode}).')
                 except (OSError, KeyboardInterrupt) as exc:
                     print(f'Captura interrompida: {exc}')
+            elif option == '11':
+                print('Aguardando encaminhamentos do servidor, sem conteúdo. Ctrl+C para voltar.')
+                print('Encaminhado ao socket não confirma recebimento pelo destinatário.')
+                cmd = ['docker', 'compose', '-f', str(ROOT / 'compose.grupo.json'), 'logs',
+                       '--follow', '--no-color', '--tail', '0', 'servidor']
+                process = None
+                try:
+                    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                               text=True, encoding='utf-8', errors='replace', bufsize=1)
+                    for line in process.stdout:
+                        if 'CHAT_EVENT' in line:
+                            print(line.rstrip(), flush=True)
+                        elif 'error' in line.lower():
+                            print(line.rstrip(), flush=True)
+                    if process.wait() != 0:
+                        print('Não foi possível acompanhar os logs do servidor.')
+                except (OSError, KeyboardInterrupt) as exc:
+                    print(f'\nMonitor encerrado: {exc}')
+                finally:
+                    if process and process.poll() is None:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=3)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait()
             else:
                 print('Opção inválida.')
         except (KeyboardInterrupt, EOFError):
