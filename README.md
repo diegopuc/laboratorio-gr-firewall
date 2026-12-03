@@ -4,7 +4,7 @@
 
 No Linux, `bash iniciar-grupo.sh` executa primeiro `scripts/preparar-linux.sh`. Essa preparação solicita `sudo`, habilita o serviço Docker, adiciona o usuário atual ao grupo `docker` e torna executáveis os arquivos `.sh` do projeto. O acesso ao grupo `docker` concede privilégios equivalentes aos de administrador. Se o usuário acabou de ser adicionado ao grupo, execute `newgrp docker` no terminal e inicie novamente, ou saia e entre novamente na sessão.
 
-Para administrar via SSH, escolha **5 - Controlar firewall pelo terminal** no menu do grupo. É possível listar regras e contadores, bloquear chat ou HTTPS por cliente, visualizar o comando, remover ou restaurar regras e consultar SNAT e eventos. O painel gráfico é opcional, na opção 7.
+Para administrar via SSH, escolha **5 - Controlar firewall pelo terminal** no menu do grupo. É possível listar regras e contadores, bloquear chat ou HTTPS por cliente, visualizar o comando, remover ou restaurar regras e consultar SNAT e eventos. A opção 10 captura cabeçalhos TCP do chat durante 20 segundos, sem exibir o conteúdo das mensagens. O painel gráfico é opcional, na opção 7.
 
 Execute os menus como usuário normal, sem `sudo`, para que o navegador possa abrir com sua proteção de segurança ativa. Se uma execução antiga tiver deixado `compose.grupo.json` sem permissão de escrita, o inicializador solicita `sudo` para corrigir apenas esse arquivo. A pasta do projeto também precisa permitir escrita ao usuário. Se o menu estiver como root, ele exibirá o endereço para abrir manualmente em vez de iniciar o navegador.
 
@@ -22,7 +22,7 @@ Para parar o grupo, execute `docker compose -f compose.grupo.json down` na pasta
 
 Para usar somente o terminal, o responsável fornece o endereço completo de um cliente diferente para cada aluno. Na pasta do projeto, execute, por exemplo, `python3 scripts/chat_terminal.py http://10.132.3.3:18081 Aluno01` (no Windows, use `py` em vez de `python3`). Digite as mensagens e use `/sair` para terminar. Para mensagem privada, use `/privado APELIDO MENSAGEM`. Esse comando acessa pela rede a aplicação do cliente no anfitrião; ela mantém o socket TCP que atravessa o firewall. Os alunos não precisam de Docker.
 
-O responsável pelo grupo informa um endereço completo de cliente diferente para cada aluno, exibido na opção 4 do menu do anfitrião. Com uma cópia do projeto e Python 3 no computador do aluno, execute `bash aluno.sh` no Linux ou `aluno.bat` no Windows. Escolha **1 - Conversar no terminal** ou **2 - Abrir no navegador** e cole o endereço completo, incluindo a porta. No terminal, `/ajuda` apresenta os comandos de mensagem privada, participantes, informações técnicas, teste HTTPS e navegador. O aluno não precisa de Docker. Também é possível abrir diretamente o endereço no navegador, sem instalar o menu.
+O responsável pelo grupo informa o IP do anfitrião e a porta de cliente de cada aluno, exibidos na opção 4 do menu do anfitrião. Com uma cópia do projeto e Python 3 no computador do aluno, execute `bash aluno.sh` no Linux ou `aluno.bat` no Windows. Escolha **1 - Conversar no terminal** ou **2 - Abrir no navegador**, informe o último número do IP na rede `10.132.3.X` e a porta do seu cliente. Para outra rede, informe o IP completo ou configure `CHATLAB_REDE_ALUNO` com os três primeiros números. No terminal, `/ajuda` apresenta os comandos disponíveis. O aluno não precisa de Docker.
 
 ### Roteiro de teste no laboratório
 

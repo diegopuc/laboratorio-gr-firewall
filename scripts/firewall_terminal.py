@@ -1,6 +1,7 @@
 """Administração do firewall pelo terminal usando a API local do laboratório."""
 import json
 import pathlib
+import subprocess
 import urllib.error
 import urllib.request
 
@@ -39,7 +40,7 @@ def executar(config):
         print('\nFIREWALL — TERMINAL\n1 - Listar regras e contadores\n2 - Bloquear chat\n'
               '3 - Bloquear HTTPS\n4 - Remover regra\n5 - Restaurar regras iniciais\n'
               '6 - Ativar SNAT\n7 - Desativar SNAT\n8 - Ver NAT e conexões\n'
-              '9 - Ver eventos\n0 - Voltar')
+              '9 - Ver eventos\n10 - Observar pacotes do chat (20 segundos)\n0 - Voltar')
         try:
             option = input('Escolha: ').strip()
             if option == '0':
@@ -95,6 +96,19 @@ def executar(config):
                 result = api('/api/events')
                 if result:
                     print(json.dumps(result, ensure_ascii=False, indent=2))
+            elif option == '10':
+                chat_port = str(config['services']['firewall']['environment'].get('CHAT_TCP_PORT', '5000'))
+                print('Observando cabeçalhos TCP por até 20 segundos. Enviem mensagens agora. Ctrl+C interrompe.')
+                print('Pacotes observados na entrada não indicam necessariamente que foram encaminhados.')
+                cmd = ['docker', 'compose', '-f', str(ROOT / 'compose.grupo.json'), 'exec', '-T',
+                       'firewall', 'timeout', '20', 'tcpdump', '-i', 'any', '-nn', '-l', '-s', '96',
+                       'tcp', 'port', chat_port]
+                try:
+                    result = subprocess.run(cmd, check=False)
+                    if result.returncode not in (0, 124, 130):
+                        print(f'A captura terminou com erro ({result.returncode}).')
+                except (OSError, KeyboardInterrupt) as exc:
+                    print(f'Captura interrompida: {exc}')
             else:
                 print('Opção inválida.')
         except (KeyboardInterrupt, EOFError):
