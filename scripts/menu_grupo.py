@@ -4,7 +4,7 @@ import os
 import pathlib
 import subprocess
 import sys
-import webbrowser
+from abrir_navegador import abrir
 
 # O laboratório usa uma API compatível com o servidor Docker do ambiente.
 # CHATLAB_DOCKER_API_VERSION permite ajustar para instalações diferentes.
@@ -88,7 +88,7 @@ def main():
         elif choice == '5':
             urls = enderecos()
             if urls:
-                webbrowser.open(urls[0])
+                abrir(urls[0])
         elif choice == '6':
             compose('logs', '--tail', '100')
         elif choice == '0':

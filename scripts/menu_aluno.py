@@ -2,7 +2,7 @@
 import ipaddress
 import urllib.error
 import urllib.request
-import webbrowser
+from abrir_navegador import abrir
 
 
 def main():
@@ -32,8 +32,7 @@ def main():
                         print('O cliente não respondeu normalmente; confira com o administrador.')
             except (OSError, urllib.error.URLError):
                 print('Não foi possível verificar o cliente. Confira o IP, o número e a rede do grupo.')
-            if not webbrowser.open(url):
-                print('Abra o endereço acima manualmente no navegador.')
+            abrir(url)
         except (EOFError, KeyboardInterrupt):
             print()
             return
