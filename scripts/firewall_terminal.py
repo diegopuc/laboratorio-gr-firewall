@@ -42,7 +42,7 @@ def executar(config):
         print('\nFIREWALL — TERMINAL\n1 - Listar regras e contadores\n2 - Bloquear chat\n'
               '3 - Bloquear HTTPS\n4 - Remover regra\n5 - Restaurar regras iniciais\n'
               '6 - Ativar SNAT\n7 - Desativar SNAT\n8 - Ver NAT e conexões\n'
-              '9 - Ver eventos\n10 - Observar pacotes do chat (20 segundos)\n'
+              '10 - Observar pacotes do chat (20 segundos)\n'
               '11 - Acompanhar encaminhamento de mensagens\n12 - Limpar tela\n0 - Voltar')
         try:
             option = input('Escolha: ').strip()
@@ -101,10 +101,6 @@ def executar(config):
                 if result:
                     print('SNAT:', 'ativo' if result['enabled'] else 'inativo')
                     print(result.get('command', ''), result.get('rules', ''), result.get('connections', ''), result.get('error', ''), sep='\n')
-            elif option == '9':
-                result = api('/api/events')
-                if result:
-                    print(json.dumps(result, ensure_ascii=False, indent=2))
             elif option == '10':
                 chat_port = str(config['services']['firewall']['environment'].get('CHAT_TCP_PORT', '5000'))
                 print('Observando cabeçalhos TCP por até 20 segundos. Enviem mensagens agora. Ctrl+C interrompe.')
@@ -112,12 +108,24 @@ def executar(config):
                 cmd = ['docker', 'compose', '-f', str(ROOT / 'compose.grupo.json'), 'exec', '-T',
                        'firewall', 'timeout', '20', 'tcpdump', '-i', 'any', '-nn', '-l', '-s', '96',
                        'tcp', 'port', chat_port]
+                process = None
                 try:
-                    result = subprocess.run(cmd, check=False)
-                    if result.returncode not in (0, 124, 130):
-                        print(f'A captura terminou com erro ({result.returncode}).')
-                except (OSError, KeyboardInterrupt) as exc:
-                    print(f'Captura interrompida: {exc}')
+                    process = subprocess.Popen(cmd)
+                    code = process.wait()
+                    if code not in (0, 124, 130, -2):
+                        print(f'A captura terminou com erro ({code}).')
+                except KeyboardInterrupt:
+                    print('\nInterrompendo a visualização da captura...')
+                    if process and process.poll() is None:
+                        process.terminate()
+                        try:
+                            process.wait(timeout=3)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait()
+                    print('Retornando ao menu. O limite de 20 segundos continua ativo no container.')
+                except OSError as exc:
+                    print(f'Não foi possível iniciar a captura: {exc}')
             elif option == '11':
                 print('Aguardando encaminhamentos do servidor, sem conteúdo. Ctrl+C para voltar.')
                 print('O estado recebida_cliente significa confirmação pela aplicação cliente, não leitura pelo aluno.')
