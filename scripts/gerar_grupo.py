@@ -5,6 +5,7 @@ import ipaddress
 import json
 import pathlib
 import subprocess
+import sys
 
 
 def escolher_endereco():
@@ -14,9 +15,22 @@ def escolher_endereco():
                "[PSCustomObject]@{ interface = $cfg.InterfaceAlias; ip = $_.IPAddress; "
                "gateway = [bool]$cfg.IPv4DefaultGateway } } } | ConvertTo-Json -Compress")
     try:
-        result = subprocess.run(['powershell', '-NoProfile', '-Command', command],
-                                check=True, capture_output=True, text=True, encoding='utf-8')
-        interfaces = json.loads(result.stdout or '[]')
+        if sys.platform.startswith('linux'):
+            result = subprocess.run(['ip', '-j', '-4', 'address', 'show', 'up'],
+                                    check=True, capture_output=True, text=True, encoding='utf-8')
+            route = subprocess.run(['ip', '-j', '-4', 'route', 'show', 'default'],
+                                   check=True, capture_output=True, text=True, encoding='utf-8')
+            default_devices = {item.get('dev') for item in json.loads(route.stdout)}
+            interfaces = [
+                {'interface': device['ifname'], 'ip': address['local'],
+                 'gateway': device['ifname'] in default_devices}
+                for device in json.loads(result.stdout)
+                for address in device.get('addr_info', []) if address.get('family') == 'inet'
+            ]
+        else:
+            result = subprocess.run(['powershell', '-NoProfile', '-Command', command],
+                                    check=True, capture_output=True, text=True, encoding='utf-8')
+            interfaces = json.loads(result.stdout or '[]')
         if isinstance(interfaces, dict):
             interfaces = [interfaces]
         candidates = []

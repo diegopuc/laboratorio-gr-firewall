@@ -1,9 +1,9 @@
 # ChatLab — Laboratório de Redes, Sockets e Firewall
 
-## Laboratório em grupo na rede local (Windows)
+## Laboratório em grupo na rede local
 
-1. Abra o Docker Desktop no computador escolhido para hospedar o grupo e instale Python 3 com o comando `py` disponível. Todos devem estar na mesma rede local.
-2. Execute `iniciar-grupo.bat` e informe a quantidade de clientes (1 a 64).
+1. No computador escolhido para hospedar o grupo, inicie o Docker e tenha Docker Compose e Python 3 instalados. Todos devem estar na mesma rede local.
+2. No Linux, execute `bash iniciar-grupo.sh`. No Windows, execute `iniciar-grupo.bat`. Informe a quantidade de clientes (1 a 64).
 3. O programa detecta o IPv4 automaticamente. Se houver várias interfaces, escolha a que está conectada à rede do grupo. Aguarde a construção e inicialização.
 4. Abra o painel do professor em `http://127.0.0.1:18080` nesse computador. Distribua aos alunos os endereços mostrados pelo programa: a porta inicial é 18081, aumentando uma para cada cliente. Cada aluno deve usar um cliente diferente.
 5. Em cada cliente, escolha um apelido diferente e conecte. Experimente conversas e o botão de teste HTTPS. No painel, crie uma regra pronta para bloquear TCP do chat ou HTTPS, informando o IP do cliente para restringir o bloqueio. Consulte os contadores.
@@ -13,9 +13,9 @@ Para parar o grupo, execute `docker compose -f compose.grupo.json down` na pasta
 
 ### Roteiro de teste no laboratório
 
-Cada grupo escolhe um computador anfitrião e uma pessoa para administrar o firewall. O anfitrião precisa de Docker Desktop, Docker Compose e Python 3 (`py`); os demais computadores precisam apenas de navegador e acesso ao anfitrião pela rede local. Se o administrador também quiser conversar, conte-o entre os clientes.
+Cada grupo escolhe um computador anfitrião e uma pessoa para administrar o firewall. O anfitrião precisa de Docker, Docker Compose e Python 3; no Linux, a detecção automática também usa `ip` (iproute2). Os demais computadores precisam apenas de navegador e acesso ao anfitrião pela rede local. Se o administrador também quiser conversar, conte-o entre os clientes.
 
-1. **Inicie o grupo.** No anfitrião, abra o Docker Desktop e execute `iniciar-grupo.bat`. Informe a quantidade de participantes que conversarão. Se houver várias interfaces, escolha a que mostra o endereço da rede do laboratório, por exemplo `10.132.3.25`. Aguarde a inicialização e anote os endereços mostrados.
+1. **Inicie o grupo.** No anfitrião, inicie o Docker. No Linux, execute `bash iniciar-grupo.sh`; no Windows, execute `iniciar-grupo.bat`. Informe a quantidade de participantes que conversarão. Se houver várias interfaces, escolha a que mostra o endereço da rede do laboratório, por exemplo `10.132.3.25`. Aguarde a inicialização e anote os endereços mostrados.
 2. **Distribua os clientes.** No exemplo acima, os primeiros endereços são `http://10.132.3.25:18081`, `:18082`, `:18083` e `:18084`. Cada aluno abre um endereço diferente em seu próprio computador. O administrador abre `http://127.0.0.1:18080` no anfitrião.
 3. **Conversem.** Cada aluno informa um apelido distinto e clica em **Conectar**. Enviem mensagens para Todos e mensagens privadas. Em **Informações da Comunicação**, observem o IP interno, a porta de origem e o destino TCP. Os IPs internos dos clientes, como `172.28.10.10`, são distintos dos IPs `10.132.3.X` dos computadores físicos.
 4. **Bloqueiem um cliente.** No painel, abram **Regras de Firewall**, escolham **Bloquear chat TCP**, selecionem um cliente e confiram a prévia do comando. Apliquem a regra no topo. Tentem enviar mensagens do cliente escolhido e dos demais; observem o estado da conexão e os contadores. Removam a regra e, se necessário, reconectem o cliente.
@@ -24,7 +24,7 @@ Cada grupo escolhe um computador anfitrião e uma pessoa para administrar o fire
 7. **Examinem os registros.** Na visão geral, consultem os eventos administrativos e as regras NAT. Em **Regras de Firewall** e **Monitoramento**, observem os contadores; em **Conexões**, consultem o conntrack. Para registrar pacotes no kernel, adicionem uma regra `LOG` antes da regra terminal. A disponibilidade desse registro no painel depende das permissões do Docker; `LOG` sozinho não bloqueia o pacote.
 8. **Encerrem.** Removam as regras de experimento ou restaurem a configuração inicial. No anfitrião, na pasta do projeto, executem `docker compose -f compose.grupo.json down`.
 
-Se outro computador não abrir o cliente, verifiquem se o IPv4 escolhido é o da rede da sala, se a rede permite comunicação entre alunos e se o firewall do Windows permite as portas usadas. Se um grupo usar quatro clientes, serão as portas TCP 18081 a 18084. O painel administrativo é acessível somente no anfitrião. A disponibilidade entre computadores da rede `10.132.3.X` deve ser confirmada no próprio laboratório.
+Se outro computador não abrir o cliente, verifiquem se o IPv4 escolhido é o da rede da sala, se a rede permite comunicação entre alunos e se o firewall do anfitrião permite as portas usadas. Se um grupo usar quatro clientes, serão as portas TCP 18081 a 18084. O painel administrativo é acessível somente no anfitrião. A disponibilidade entre computadores da rede `10.132.3.X` deve ser confirmada no próprio laboratório.
 
 Aplicação educacional local em Docker Compose para aulas práticas de **Gerência de Redes**, combinando um sistema de bate-papo multi-cliente inspirado nas antigas salas de bate-papo (com **sockets TCP reais** em Python) e um **Firewall Linux real (`iptables`)** com roteamento entre sub-redes isoladas, rastreamento `conntrack` e captura de pacotes `tcpdump`.
 
