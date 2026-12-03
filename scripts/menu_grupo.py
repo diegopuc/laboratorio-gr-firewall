@@ -1,0 +1,96 @@
+"""Menu do laboratório de grupo para Linux e Windows."""
+import json
+import pathlib
+import subprocess
+import sys
+import webbrowser
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CONFIG = ROOT / 'compose.grupo.json'
+
+
+def compose(*args):
+    if not CONFIG.exists():
+        print('Configure um grupo pela opção 1 primeiro.')
+        return False
+    try:
+        result = subprocess.run(['docker', 'compose', '-f', str(CONFIG), *args], cwd=ROOT)
+        if result.returncode:
+            print('O Docker Compose falhou. Verifique a mensagem acima e se o Docker está ativo.')
+        return result.returncode == 0
+    except OSError as exc:
+        print(f'Não foi possível executar o Docker: {exc}')
+        return False
+
+
+def enderecos():
+    if not CONFIG.exists():
+        print('Configure um grupo pela opção 1 primeiro.')
+        return []
+    try:
+        config = json.loads(CONFIG.read_text(encoding='utf-8'))
+        fw = config['services']['firewall']['ports'][0]
+        urls = [f"http://127.0.0.1:{fw['published']}"]
+        print(f'Painel do professor: {urls[0]}')
+        for name, service in sorted(config['services'].items()):
+            if name.startswith('cliente'):
+                port = service['ports'][0]
+                url = f"http://{port['host_ip']}:{port['published']}"
+                print(f'{name}: {url}')
+                urls.append(url)
+        return urls
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+        print(f'Não foi possível ler a configuração do grupo: {exc}')
+        return []
+
+
+def iniciar():
+    choice = input('Usar a configuração existente? [S/n]: ').strip().lower() if CONFIG.exists() else 'n'
+    if choice in ('n', 'nao', 'não'):
+        count = input('Quantidade de clientes (1 a 64): ').strip()
+        if not count.isdigit() or not 1 <= int(count) <= 64:
+            print('Informe uma quantidade entre 1 e 64.')
+            return
+        result = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'gerar_grupo.py'), count], cwd=ROOT)
+        if result.returncode:
+            print('Não foi possível configurar o grupo.')
+            return
+    if compose('up', '-d', '--build'):
+        print('\nContainers iniciados. Endereços do grupo:')
+        enderecos()
+        print('Acompanhe a disponibilidade pela opção 3.')
+
+
+def main():
+    while True:
+        print('\nCHATLAB — LABORATÓRIO DE GRUPO\n'
+              '1 - Configurar e iniciar laboratório\n2 - Parar laboratório\n'
+              '3 - Verificar containers\n4 - Exibir endereços\n'
+              '5 - Abrir painel do firewall\n6 - Visualizar logs\n0 - Sair')
+        try:
+            choice = input('Escolha: ').strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if choice == '1':
+            iniciar()
+        elif choice == '2':
+            compose('stop')
+        elif choice == '3':
+            compose('ps')
+        elif choice == '4':
+            enderecos()
+        elif choice == '5':
+            urls = enderecos()
+            if urls:
+                webbrowser.open(urls[0])
+        elif choice == '6':
+            compose('logs', '--tail', '100')
+        elif choice == '0':
+            return
+        else:
+            print('Opção inválida.')
+
+
+if __name__ == '__main__':
+    main()

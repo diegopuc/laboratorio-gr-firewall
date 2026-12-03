@@ -3,7 +3,7 @@
 ## Laboratório em grupo na rede local
 
 1. No computador escolhido para hospedar o grupo, inicie o Docker e tenha Docker Compose e Python 3 instalados. Todos devem estar na mesma rede local.
-2. No Linux, execute `bash iniciar-grupo.sh`. No Windows, execute `iniciar-grupo.bat`. Informe a quantidade de clientes (1 a 64).
+2. No Linux, execute `bash iniciar-grupo.sh`. No Windows, execute `iniciar-grupo.bat`. Escolha **1 - Configurar e iniciar laboratório** e informe a quantidade de clientes (1 a 64) ao criar uma configuração.
 3. O programa detecta o IPv4 automaticamente. Se houver várias interfaces, escolha a que está conectada à rede do grupo. Aguarde a construção e inicialização.
 4. Abra o painel do professor em `http://127.0.0.1:18080` nesse computador. Distribua aos alunos os endereços mostrados pelo programa: a porta inicial é 18081, aumentando uma para cada cliente. Cada aluno deve usar um cliente diferente.
 5. Em cada cliente, escolha um apelido diferente e conecte. Experimente conversas e o botão de teste HTTPS. No painel, crie uma regra pronta para bloquear TCP do chat ou HTTPS, informando o IP do cliente para restringir o bloqueio. Consulte os contadores.
@@ -11,11 +11,15 @@
 
 Para parar o grupo, execute `docker compose -f compose.grupo.json down` na pasta do projeto. Caso o computador possua um firewall local, ele deve permitir as portas dos clientes na rede de sala; o ChatLab não altera as regras do sistema hospedeiro. As páginas dos clientes não possuem controle individual de acesso, portanto use uma rede de laboratório confiável.
 
+### Menu do aluno
+
+O responsável pelo grupo informa aos alunos o IPv4 do anfitrião e um número de cliente diferente para cada pessoa. Com uma cópia do projeto e Python 3 no computador do aluno, execute `bash aluno.sh` no Linux ou `aluno.bat` no Windows. Escolha **1 - Abrir minha sala**, informe o IPv4 e o número do cliente; o menu abre a página no navegador. O computador do aluno não precisa de Docker. Também é possível abrir diretamente o endereço completo fornecido pelo grupo, sem instalar o menu.
+
 ### Roteiro de teste no laboratório
 
 Cada grupo escolhe um computador anfitrião e uma pessoa para administrar o firewall. O anfitrião precisa de Docker, Docker Compose e Python 3; no Linux, a detecção automática também usa `ip` (iproute2). Os demais computadores precisam apenas de navegador e acesso ao anfitrião pela rede local. Se o administrador também quiser conversar, conte-o entre os clientes.
 
-1. **Inicie o grupo.** No anfitrião, inicie o Docker. No Linux, execute `bash iniciar-grupo.sh`; no Windows, execute `iniciar-grupo.bat`. Informe a quantidade de participantes que conversarão. Se houver várias interfaces, escolha a que mostra o endereço da rede do laboratório, por exemplo `10.132.3.25`. Aguarde a inicialização e anote os endereços mostrados.
+1. **Inicie o grupo.** No anfitrião, inicie o Docker. No Linux, execute `bash iniciar-grupo.sh`; no Windows, execute `iniciar-grupo.bat`. Escolha a opção 1. Ao criar uma configuração, informe a quantidade de participantes que conversarão. Se houver várias interfaces, escolha a que mostra o endereço da rede do laboratório, por exemplo `10.132.3.25`. Aguarde a inicialização e anote os endereços mostrados. Use a opção 3 para verificar os containers.
 2. **Distribua os clientes.** No exemplo acima, os primeiros endereços são `http://10.132.3.25:18081`, `:18082`, `:18083` e `:18084`. Cada aluno abre um endereço diferente em seu próprio computador. O administrador abre `http://127.0.0.1:18080` no anfitrião.
 3. **Conversem.** Cada aluno informa um apelido distinto e clica em **Conectar**. Enviem mensagens para Todos e mensagens privadas. Em **Informações da Comunicação**, observem o IP interno, a porta de origem e o destino TCP. Os IPs internos dos clientes, como `172.28.10.10`, são distintos dos IPs `10.132.3.X` dos computadores físicos.
 4. **Bloqueiem um cliente.** No painel, abram **Regras de Firewall**, escolham **Bloquear chat TCP**, selecionem um cliente e confiram a prévia do comando. Apliquem a regra no topo. Tentem enviar mensagens do cliente escolhido e dos demais; observem o estado da conexão e os contadores. Removam a regra e, se necessário, reconectem o cliente.
