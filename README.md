@@ -2,6 +2,8 @@
 
 ## Laboratório em grupo na rede local
 
+Para configurar o grupo pela interface gráfica do computador anfitrião, execute `bash configurar-grupo.sh` no Linux ou `configurar-grupo.bat` no Windows. A tela permite selecionar a quantidade de clientes, a interface de rede e uma faixa de portas; **Iniciar laboratório** constrói e inicia os containers e apresenta os endereços. Requer Python com Tkinter (`python3-tk` no Linux), Docker acessível ao usuário e uma sessão gráfica. A preparação do Docker pode ser feita anteriormente por `bash iniciar-grupo.sh`. Em SSH sem ambiente gráfico, use o menu em terminal.
+
 No Linux, `bash iniciar-grupo.sh` executa primeiro `scripts/preparar-linux.sh`. Essa preparação solicita `sudo`, habilita o serviço Docker, adiciona o usuário atual ao grupo `docker` e torna executáveis os arquivos `.sh` do projeto. O acesso ao grupo `docker` concede privilégios equivalentes aos de administrador. Se a sessão ainda não tiver recebido a permissão, o inicializador tenta executar o menu com o grupo atualizado automaticamente; se não conseguir, mostra o erro do Docker.
 
 Para administrar via SSH, escolha **5 - Controlar firewall pelo terminal** no menu do grupo. É possível listar regras e contadores, bloquear chat ou HTTPS por cliente, visualizar o comando, remover ou restaurar regras e consultar SNAT e eventos. A opção 10 captura cabeçalhos TCP do chat durante 20 segundos; a opção 11 acompanha remetentes e destinatários aos quais o servidor encaminhou mensagens. Nenhuma delas exibe o conteúdo. Um envio ao socket não comprova recebimento pelo destinatário. O painel gráfico é opcional, na opção 7.
@@ -9,7 +11,7 @@ Para administrar via SSH, escolha **5 - Controlar firewall pelo terminal** no me
 Execute os menus como usuário normal, sem `sudo`, para que o navegador possa abrir com sua proteção de segurança ativa. Se uma execução antiga tiver deixado `compose.grupo.json` sem permissão de escrita, o inicializador solicita `sudo` para corrigir apenas esse arquivo. A pasta do projeto também precisa permitir escrita ao usuário. Se o menu estiver como root, ele exibirá o endereço para abrir manualmente em vez de iniciar o navegador.
 
 1. No computador escolhido para hospedar o grupo, inicie o Docker e tenha Docker Compose e Python 3 instalados. Todos devem estar na mesma rede local.
-2. No Linux, execute `bash iniciar-grupo.sh`. No Windows, execute `iniciar-grupo.bat`. O programa inicia a configuração do grupo automaticamente e pede a quantidade de clientes (1 a 64) ao criar uma configuração.
+2. No Linux, execute `bash iniciar-grupo.sh`. No Windows, execute `iniciar-grupo.bat`. Escolha **1 - Pelo terminal** ou **2 - Pela interface web**. Na web, mantenha o terminal aberto e configure o grupo na página local que será aberta.
 3. O programa detecta o IPv4 automaticamente. Se houver várias interfaces, escolha a que está conectada à rede do grupo. O programa verifica as portas e apresenta faixas disponíveis naquele momento; escolha uma delas. Aguarde a construção e inicialização.
    O menu usa por padrão a API Docker 1.44; para outro ambiente, defina `CHATLAB_DOCKER_API_VERSION` antes de executá-lo.
 4. Abra o painel do professor no endereço exibido nesse computador. Distribua aos alunos os endereços mostrados pelo programa: com o padrão, os clientes começam na porta 18081. Cada aluno deve usar um cliente diferente.
@@ -19,6 +21,8 @@ Execute os menus como usuário normal, sem `sudo`, para que o navegador possa ab
 Para parar o grupo, execute `docker compose -f compose.grupo.json down` na pasta do projeto. Caso o computador possua um firewall local, ele deve permitir as portas dos clientes na rede de sala; o ChatLab não altera as regras do sistema hospedeiro. As páginas dos clientes não possuem controle individual de acesso, portanto use uma rede de laboratório confiável.
 
 ### Menu do aluno
+
+Para configurar IP, porta e apelido em uma tela gráfica, execute `bash aluno.sh` (Linux) ou `aluno.bat` (Windows) e escolha **3 - Tela gráfica de entrada**. Informe o IP e a porta fornecidos pelo grupo e o apelido, clique em **Abrir chat** e depois em **Conectar**. Mantenha o terminal da tela de entrada aberto até abrir o chat. O aluno precisa de Python e de um navegador gráfico; não precisa de Docker.
 
 Para usar somente o terminal, o responsável fornece o endereço completo de um cliente diferente para cada aluno. Na pasta do projeto, execute, por exemplo, `python3 scripts/chat_terminal.py http://10.132.3.3:18081 Aluno01` (no Windows, use `py` em vez de `python3`). Digite as mensagens e use `/sair` para terminar. Para mensagem privada, use `/privado APELIDO MENSAGEM`. Se uma regra REJECT encerrar a conexão, remova a regra e use `/reconectar`. Esse comando acessa pela rede a aplicação do cliente no anfitrião; ela mantém o socket TCP que atravessa o firewall. Os alunos não precisam de Docker.
 

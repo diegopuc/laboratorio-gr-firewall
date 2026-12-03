@@ -17,6 +17,7 @@ VALID_MESSAGE_TYPES = frozenset(
         "heartbeat",
         "heartbeat_ack",
         "message_ack",
+        "delivery_ack",
         "error",
     }
 )

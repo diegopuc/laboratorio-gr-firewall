@@ -31,7 +31,7 @@ def portas_livres(base, quantidade):
             sock.close()
 
 
-def escolher_endereco():
+def listar_interfaces():
     command = ("Get-NetIPConfiguration | Where-Object { $_.IPv4Address -and "
                "$_.NetAdapter.Status -eq 'Up' } | ForEach-Object { "
                "$cfg = $_; $_.IPv4Address | ForEach-Object { "
@@ -65,6 +65,11 @@ def escolher_endereco():
         candidates.sort(key=lambda item: not item['gateway'])
     except (OSError, subprocess.CalledProcessError, ValueError, KeyError):
         candidates = []
+    return candidates
+
+
+def escolher_endereco():
+    candidates = listar_interfaces()
     if not candidates:
         return input('Não foi possível detectar o IPv4. Informe o endereço da rede local: ').strip()
     print('\nInterfaces IPv4 disponíveis:')
@@ -129,6 +134,8 @@ def main():
     reserved.add(gateway)
     services['firewall']['environment']['CHATLAB_CLIENT_COUNT'] = str(args.quantidade)
     services['firewall']['environment']['CHATLAB_CLIENT_FIRST_IP'] = str(subnet.network_address + 10)
+    services['firewall']['environment']['CHATLAB_PUBLIC_IP'] = str(address)
+    services['firewall']['environment']['CHATLAB_PUBLIC_PORT_BASE'] = str(base)
     services['firewall']['ports'][0]['published'] = str(base)
     for number in range(1, args.quantidade + 1):
         name = f'cliente{number:02d}'

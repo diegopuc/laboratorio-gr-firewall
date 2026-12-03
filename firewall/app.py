@@ -345,6 +345,8 @@ def index() -> str:
             "chat_tcp_port": CHAT_TCP_PORT,
             "diag_udp_port": DIAG_UDP_PORT,
             "devices": DEVICES_CONFIG,
+            "public_ip": os.environ.get("CHATLAB_PUBLIC_IP", ""),
+            "public_port_base": int(os.environ.get("CHATLAB_PUBLIC_PORT_BASE", "0")),
         },
         experiments=EXPERIMENTS_GUIDE,
     )

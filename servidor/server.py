@@ -237,25 +237,29 @@ class ChatTCPServer:
         if session.closed:
             return False
         raw = encode_message(message)
+        event = None
+        if message.get('type') in ('message', 'private_message'):
+            event = {'timestamp': now_iso(), 'sender': message.get('sender'),
+                     'recipient': session.nickname, 'type': message.get('type'),
+                     'msg_id': message.get('msg_id'), 'status': 'aguardando_confirmacao'}
+            with self._chat_events_lock:
+                self._chat_events.append(event)
         with session.send_lock:
             if session.closed:
+                if event is not None:
+                    with self._chat_events_lock:
+                        event['status'] = 'falha_envio'
                 return False
             try:
                 session.sock.sendall(raw)
                 if message.get('type') in ('message', 'private_message'):
-                    with self._chat_events_lock:
-                        self._chat_events.append({'timestamp': now_iso(), 'sender': message.get('sender'),
-                                                  'recipient': session.nickname, 'type': message.get('type'),
-                                                  'status': 'encaminhado_socket'})
-                    logger.info('CHAT_EVENT remetente=%s destinatario=%s tipo=%s id=%s estado=encaminhado_socket',
+                    logger.info('CHAT_EVENT remetente=%s destinatario=%s tipo=%s id=%s estado=aguardando_confirmacao',
                                 message.get('sender'), session.nickname, message.get('type'), message.get('msg_id'))
                 return True
             except OSError as exc:
                 if message.get('type') in ('message', 'private_message'):
                     with self._chat_events_lock:
-                        self._chat_events.append({'timestamp': now_iso(), 'sender': message.get('sender'),
-                                                  'recipient': session.nickname, 'type': message.get('type'),
-                                                  'status': 'falha_envio'})
+                        event['status'] = 'falha_envio'
                     logger.info('CHAT_EVENT remetente=%s destinatario=%s tipo=%s id=%s estado=falha_envio',
                                 message.get('sender'), session.nickname, message.get('type'), message.get('msg_id'))
                 logger.debug("Erro ao enviar para %s: %s", session.addr, exc)
@@ -369,6 +373,17 @@ class ChatTCPServer:
             )
             return
 
+        if msg_type == 'delivery_ack':
+            if isinstance(msg_id, str):
+                with self._chat_events_lock:
+                    for event in reversed(self._chat_events):
+                        if event.get('msg_id') == msg_id and event.get('recipient') == session.nickname:
+                            event['status'] = 'recebida_cliente'
+                            logger.info('CHAT_EVENT remetente=%s destinatario=%s id=%s estado=recebida_cliente',
+                                        event['sender'], session.nickname, msg_id)
+                            break
+            return
+
         if msg_type == "leave":
             ack = build_message(
                 "message_ack",
@@ -477,7 +492,7 @@ class ChatTCPServer:
                 "message_ack",
                 sender="servidor",
                 recipient=session.nickname,
-                content=f"Mensagem privada entregue a {canonical_target}.",
+                content=f"Mensagem privada encaminhada para {canonical_target}.",
                 timestamp=ts,
                 msg_id=msg_id,
                 ack_for="private_message",

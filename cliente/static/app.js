@@ -46,6 +46,9 @@
     techReceived: document.getElementById("tech-received"),
   };
 
+  const apelidoInicial = new URLSearchParams(window.location.search).get('apelido');
+  if (apelidoInicial) el.nicknameInput.value = apelidoInicial.slice(0, 24);
+
   function formatTime(isoStr) {
     if (!isoStr || typeof isoStr !== "string") return "—";
     if (isoStr.includes("T")) {

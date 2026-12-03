@@ -745,6 +745,8 @@ class TCPChatClient:
                     "delivery_label": "Recebida",
                 }
             )
+            if msg_id:
+                self._send_frame({'type': 'delivery_ack', 'msg_id': msg_id})
             if self._joined and not self._pending_acks:
                 self._set_state("connected", "Conectado à sala de bate-papo.")
             return

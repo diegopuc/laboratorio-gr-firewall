@@ -24,6 +24,7 @@
 
       <ul class="nav-list" id="sidebar-nav">
         <li><button type="button" class="nav-btn active" data-section="overview">Visão Geral</button></li>
+        <li><button type="button" class="nav-btn" data-section="client-config">Configuração dos clientes</button></li>
         <li><button type="button" class="nav-btn" data-section="topology">Topologia</button></li>
         <li><button type="button" class="nav-btn" data-section="devices">Dispositivos</button></li>
         <li><button type="button" class="nav-btn" data-section="rules">Regras de Firewall</button></li>
@@ -62,11 +63,50 @@
 
       <div id="toast-area"></div>
 
+      <section class="section-view" id="section-client-config">
+        <div class="card">
+          <h3>Configuração dos clientes</h3>
+          <p>Clientes configurados para este grupo:</p>
+          {% if config.public_ip and config.public_port_base %}
+          <p>IP do anfitrião: <strong class="mono">{{ config.public_ip }}</strong></p>
+          <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Porta</th><th>Endereço</th></tr></thead><tbody>
+          {% for device in config.devices if device.role == 'client' %}
+          <tr><td>{{ device.name }}</td><td>{{ config.public_port_base + loop.index }}</td><td class="mono">http://{{ config.public_ip }}:{{ config.public_port_base + loop.index }}</td></tr>
+          {% endfor %}</tbody></table></div>
+          {% else %}<p>Os endereços não estão disponíveis nesta configuração.</p>{% endif %}
+          <p>Alterar quantidade, rede e portas ainda requer configuração no anfitrião. Este painel não aplica essas alterações.</p>
+        </div>
+      </section>
+
       <!-- 9.1 Visão Geral -->
       <section class="section-view active" id="section-overview">
         <div class="card">
+          <h3>Entrar no chat</h3>
+          <p>Informe o IP do computador do grupo, a porta de um cliente e o apelido. O chat abrirá em outra aba.</p>
+          <form id="open-chat-form" class="form-grid">
+            <div class="form-field"><label for="chat-host">IP do grupo</label><input id="chat-host" value="{{ config.public_ip }}" placeholder="10.132.3.3" required></div>
+            <div class="form-field"><label for="chat-port">Porta do cliente</label><input id="chat-port" type="number" min="1" max="65535" placeholder="18181" required></div>
+            <div class="form-field"><label for="chat-nickname">Apelido</label><input id="chat-nickname" maxlength="24" required></div>
+            <div class="form-field"><button class="btn btn-primary" type="submit">Abrir chat</button></div>
+          </form>
+          <p>Na tela do chat, clique em Conectar. Cada aluno deve usar uma porta de cliente diferente.</p>
+        </div>
+        <div class="card">
+          <h3>Acesso dos alunos</h3>
+          {% if config.public_ip and config.public_port_base %}
+          <p>IP do computador do grupo: <strong class="mono">{{ config.public_ip }}</strong> · Final do IP: <strong class="mono">{{ config.public_ip.split('.')[-1] }}</strong></p>
+          <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Porta para o aluno</th><th>Endereço do chat</th></tr></thead><tbody>
+            {% for device in config.devices if device.role == 'client' %}
+            <tr><td>{{ device.name }}</td><td class="mono">{{ config.public_port_base + loop.index }}</td><td class="mono">http://{{ config.public_ip }}:{{ config.public_port_base + loop.index }}</td></tr>
+            {% endfor %}
+          </tbody></table></div>
+          {% else %}
+          <p>Endereços indisponíveis nesta configuração. Crie uma nova configuração pelo menu do grupo para exibir os dados.</p>
+          {% endif %}
+        </div>
+        <div class="card">
           <h3>Encaminhamento de mensagens</h3>
-          <p>Eventos do servidor sem conteúdo. Encaminhamento ao socket não confirma o recebimento pelo destinatário.</p>
+          <p>Eventos sem conteúdo. O estado recebido indica que a aplicação cliente confirmou a mensagem; não confirma leitura pelo aluno.</p>
           <button type="button" class="btn btn-primary" id="chat-events-start">Acompanhar</button>
           <button type="button" class="btn btn-secondary" id="chat-events-stop">Parar</button>
           <pre class="code-block mono" id="chat-events-output">Aguardando acompanhamento.</pre>

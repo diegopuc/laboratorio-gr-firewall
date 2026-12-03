@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ChatLab — Entrar na sala</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#eef3f8;color:#172b42;margin:0;padding:2rem}
+    main{max-width:28rem;margin:5vh auto;background:white;padding:2rem;border-radius:1rem;box-shadow:0 8px 30px #17355022}
+    label{display:block;font-weight:600;margin:1rem 0 .35rem}input,button{box-sizing:border-box;width:100%;padding:.75rem;font-size:1rem;border-radius:.5rem;border:1px solid #aab9c9}
+    button{background:#1460a3;color:white;border:0;margin-top:1.5rem;cursor:pointer}p{line-height:1.5;color:#506478}
+  </style>
+</head>
+<body><main>
+  <h1>ChatLab</h1><p>Informe os dados do cliente fornecidos pelo responsável do grupo.</p>
+  <form id="form">
+    <label for="ip">IP do computador do grupo</label><input id="ip" placeholder="10.132.3.3" required>
+    <label for="porta">Porta do seu cliente</label><input id="porta" type="number" min="1" max="65535" placeholder="18181" required>
+    <label for="apelido">Seu apelido</label><input id="apelido" maxlength="24" required>
+    <button type="submit">Abrir chat</button>
+  </form><p>Na tela seguinte, clique em Conectar para entrar na sala.</p>
+</main><script>
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const ip = document.getElementById('ip').value.trim();
+  const parts = ip.split('.');
+  if (parts.length !== 4 || parts.some(p => !/^\d{1,3}$/.test(p) || Number(p)>255)) { alert('Informe um IPv4 válido.'); return; }
+  const port = document.getElementById('porta').value;
+  const nick = document.getElementById('apelido').value.trim();
+  window.location.href = `http://${ip}:${port}/?apelido=${encodeURIComponent(nick)}`;
+});
+</script></body></html>

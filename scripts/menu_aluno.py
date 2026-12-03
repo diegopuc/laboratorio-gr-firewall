@@ -4,6 +4,9 @@ import urllib.request
 import ipaddress
 import os
 import socket
+import subprocess
+import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 from abrir_navegador import abrir
 import chat_terminal
@@ -27,11 +30,14 @@ def rede_local():
 
 def main():
     while True:
-        print('\nCHATLAB — MENU DO ALUNO\n1 - Conversar no terminal\n2 - Abrir no navegador\n0 - Sair')
+        print('\nCHATLAB — MENU DO ALUNO\n1 - Conversar no terminal\n2 - Abrir no navegador\n3 - Tela gráfica de entrada\n0 - Sair')
         try:
             choice = input('Escolha: ').strip()
             if choice == '0':
                 return
+            if choice == '3':
+                subprocess.run([sys.executable, str(Path(__file__).resolve().parent / 'entrada_aluno.py')], check=False)
+                continue
             if choice not in ('1', '2'):
                 print('Opção inválida.')
                 continue

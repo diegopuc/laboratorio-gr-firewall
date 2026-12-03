@@ -115,7 +115,20 @@ def main():
 if __name__ == '__main__':
     if '--iniciar' in sys.argv:
         try:
-            iniciar()
+            print('\nCOMO DESEJA INICIAR?\n1 - Pelo terminal\n2 - Pela interface web\n0 - Sair')
+            while True:
+                mode = input('Escolha: ').strip()
+                if mode == '1':
+                    iniciar()
+                    break
+                if mode == '2':
+                    import configurar_web
+                    configurar_web.main()
+                    break
+                if mode == '0':
+                    sys.exit(0)
+                print('Escolha 1, 2 ou 0.')
         except (EOFError, KeyboardInterrupt):
             print('\nInicialização cancelada.')
+            sys.exit(0)
     main()

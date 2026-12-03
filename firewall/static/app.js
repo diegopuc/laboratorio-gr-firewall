@@ -2,14 +2,30 @@
   "use strict";
 
   const fwConfig = window.__FW_CONFIG__ || {};
+  document.getElementById('open-chat-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const ip = document.getElementById('chat-host').value.trim();
+    const parts = ip.split('.');
+    if (parts.length !== 4 || parts.some(p => !/^\d{1,3}$/.test(p) || Number(p) > 255)) {
+      alert('Informe um endereço IPv4 válido.');
+      return;
+    }
+    const port = document.getElementById('chat-port').value;
+    const nickname = document.getElementById('chat-nickname').value.trim();
+    if (!nickname) { alert('Informe um apelido.'); return; }
+    window.open(`http://${ip}:${port}/?apelido=${encodeURIComponent(nickname)}`, '_blank', 'noopener');
+  });
   let chatEventsTimer = null;
   async function refreshChatEvents() {
     try {
       const response = await fetch('/api/chat-events');
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Falha ao consultar eventos.');
-      document.getElementById('chat-events-output').textContent = data.events.map(e =>
-        `${e.timestamp} | ${e.sender} → ${e.recipient} | ${e.type} | ${e.status}`).join('\n') || 'Nenhuma mensagem encaminhada ainda.';
+      document.getElementById('chat-events-output').textContent = data.events.map(e => {
+        const tipo = e.type === 'private_message' ? 'privada' : 'pública';
+        const estado = e.status === 'recebida_cliente' ? 'recebida pelo cliente' : e.status === 'falha_envio' ? 'falha no envio' : 'aguardando confirmação';
+        return `${e.timestamp} | ${e.sender} → ${e.recipient} | ${tipo} | ${estado}`;
+      }).join('\n') || 'Nenhuma mensagem encaminhada ainda.';
     } catch (error) { document.getElementById('chat-events-output').textContent = error.message; }
   }
   document.getElementById('chat-events-start').addEventListener('click', () => {
@@ -47,6 +63,7 @@
 
   const SECTION_TITLES = {
     overview: "Visão Geral",
+    "client-config": "Configuração dos clientes",
     topology: "Topologia da Infraestrutura",
     devices: "Dispositivos e Interfaces",
     rules: "Regras de Firewall (iptables)",
@@ -302,6 +319,19 @@
         ipSpan.textContent = link.client_ip;
         head.append(title, ipSpan);
 
+        const access = document.createElement('div');
+        access.className = 'mono';
+        access.style.fontSize = '12px';
+        access.style.marginTop = '6px';
+        const clients = (fwConfig.devices || []).filter(device => device.role === 'client');
+        const clientIndex = clients.findIndex(device => device.id === link.client_id);
+        if (fwConfig.public_ip && fwConfig.public_port_base && clientIndex >= 0) {
+          const port = Number(fwConfig.public_port_base) + clientIndex + 1;
+          access.textContent = `Acesso do aluno: ${fwConfig.public_ip}:${port} (porta ${port})`;
+        } else {
+          access.textContent = 'Porta de acesso indisponível nesta configuração.';
+        }
+
         const linkRow = document.createElement("div");
         linkRow.className = "topo-link-row";
         linkRow.appendChild(statusBadge(link.status, link.status_label));
@@ -320,7 +350,7 @@
         detail.style.marginTop = "4px";
         detail.textContent = link.detail || "";
 
-        card.append(head, linkRow, detail);
+        card.append(head, access, linkRow, detail);
         col.appendChild(card);
       }
     } catch (err) {

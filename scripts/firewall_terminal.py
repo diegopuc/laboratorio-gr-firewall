@@ -120,7 +120,7 @@ def executar(config):
                     print(f'Captura interrompida: {exc}')
             elif option == '11':
                 print('Aguardando encaminhamentos do servidor, sem conteúdo. Ctrl+C para voltar.')
-                print('Encaminhado ao socket não confirma recebimento pelo destinatário.')
+                print('O estado recebida_cliente significa confirmação pela aplicação cliente, não leitura pelo aluno.')
                 cmd = ['docker', 'compose', '-f', str(ROOT / 'compose.grupo.json'), 'logs',
                        '--follow', '--no-color', '--tail', '0', 'servidor']
                 process = None
