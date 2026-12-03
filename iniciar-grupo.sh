@@ -20,4 +20,4 @@ if ! DOCKER_API_VERSION="${CHATLAB_DOCKER_API_VERSION:-1.44}" docker info >/dev/
   echo "Docker ainda não está acessível nesta sessão. Se você acabou de entrar no grupo docker, execute 'newgrp docker' e inicie novamente."
   exit 1
 fi
-python3 scripts/menu_grupo.py
+python3 scripts/menu_grupo.py --iniciar

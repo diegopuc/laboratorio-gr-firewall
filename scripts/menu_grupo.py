@@ -42,6 +42,7 @@ def enderecos():
                 port = service['ports'][0]
                 url = f"http://{port['host_ip']}:{port['published']}"
                 print(f'{name}: {url}')
+                print(f'  Aluno Linux: python3 scripts/chat_terminal.py {url} APELIDO')
                 urls.append(url)
         return urls
     except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
@@ -55,15 +56,19 @@ def iniciar():
         count = input('Quantidade de clientes (1 a 64): ').strip()
         if not count.isdigit() or not 1 <= int(count) <= 64:
             print('Informe uma quantidade entre 1 e 64.')
-            return
+            return False
         result = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'gerar_grupo.py'), count], cwd=ROOT)
         if result.returncode:
             print('Não foi possível configurar o grupo.')
-            return
-    if compose('up', '-d', '--build'):
-        print('\nContainers iniciados. Endereços do grupo:')
-        enderecos()
-        print('Acompanhe a disponibilidade pela opção 3.')
+            return False
+    if not compose('up', '-d', '--build', '--wait', '--wait-timeout', '120'):
+        print('O laboratório não está disponível; consulte os logs pela opção 6.')
+        return False
+    print('\nServiços disponíveis. Endereços do grupo:')
+    urls = enderecos()
+    if urls:
+        abrir(urls[0])
+    return True
 
 
 def main():
@@ -98,4 +103,9 @@ def main():
 
 
 if __name__ == '__main__':
+    if '--iniciar' in sys.argv:
+        try:
+            iniciar()
+        except (EOFError, KeyboardInterrupt):
+            print('\nInicialização cancelada.')
     main()
