@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 import sys
 from abrir_navegador import abrir
+from firewall_terminal import executar as firewall_terminal
 
 # O laboratório usa uma API compatível com o servidor Docker do ambiente.
 # CHATLAB_DOCKER_API_VERSION permite ajustar para instalações diferentes.
@@ -66,7 +67,7 @@ def iniciar():
         return False
     print('\nServiços disponíveis. Endereços do grupo:')
     urls = enderecos()
-    if urls:
+    if urls and not os.environ.get('SSH_CONNECTION'):
         abrir(urls[0])
     return True
 
@@ -76,7 +77,8 @@ def main():
         print('\nCHATLAB — LABORATÓRIO DE GRUPO\n'
               '1 - Configurar e iniciar laboratório\n2 - Parar laboratório\n'
               '3 - Verificar containers\n4 - Exibir endereços\n'
-              '5 - Abrir painel do firewall\n6 - Visualizar logs\n0 - Sair')
+              '5 - Controlar firewall pelo terminal\n6 - Visualizar logs\n'
+              '7 - Abrir painel gráfico do firewall\n0 - Sair')
         try:
             choice = input('Escolha: ').strip()
         except (EOFError, KeyboardInterrupt):
@@ -91,6 +93,14 @@ def main():
         elif choice == '4':
             enderecos()
         elif choice == '5':
+            if CONFIG.exists():
+                try:
+                    firewall_terminal(json.loads(CONFIG.read_text(encoding='utf-8')))
+                except (OSError, ValueError, KeyError) as exc:
+                    print(f'Não foi possível abrir o firewall: {exc}')
+            else:
+                print('Inicie o grupo primeiro.')
+        elif choice == '7':
             urls = enderecos()
             if urls:
                 abrir(urls[0])
