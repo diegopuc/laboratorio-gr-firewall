@@ -1,5 +1,6 @@
 """Administração do firewall pelo terminal usando a API local do laboratório."""
 import json
+import os
 import pathlib
 import subprocess
 import urllib.error
@@ -42,12 +43,14 @@ def executar(config):
               '3 - Bloquear HTTPS\n4 - Remover regra\n5 - Restaurar regras iniciais\n'
               '6 - Ativar SNAT\n7 - Desativar SNAT\n8 - Ver NAT e conexões\n'
               '9 - Ver eventos\n10 - Observar pacotes do chat (20 segundos)\n'
-              '11 - Acompanhar encaminhamento de mensagens\n0 - Voltar')
+              '11 - Acompanhar encaminhamento de mensagens\n12 - Limpar tela\n0 - Voltar')
         try:
             option = input('Escolha: ').strip()
             if option == '0':
                 return
-            if option == '1':
+            if option == '12':
+                subprocess.run(['cmd', '/c', 'cls'] if os.name == 'nt' else ['clear'], check=False)
+            elif option == '1':
                 listar()
             elif option in ('2', '3'):
                 clients = [(name, service['environment']['CLIENT_IP'])
