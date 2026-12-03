@@ -295,11 +295,13 @@ class DiagnosticsHTTPServer:
         port: int,
         token: str,
         status_provider: Callable[[], dict[str, Any]],
+        events_provider: Callable[[], list[dict[str, Any]]] | None = None,
     ) -> None:
         self.host = host
         self.port = port
         self.token = token
         self.status_provider = status_provider
+        self.events_provider = events_provider
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -330,6 +332,9 @@ class DiagnosticsHTTPServer:
                     return
                 if not self._authorized():
                     self._send_json(HTTPStatus.FORBIDDEN, {"error": "Acesso interno restrito."})
+                    return
+                if self.path == "/chat-events":
+                    self._send_json(HTTPStatus.OK, {"events": parent.events_provider() if parent.events_provider else []})
                     return
                 if self.path == "/info":
                     info = collect_local_network_info()

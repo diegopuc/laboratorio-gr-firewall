@@ -8,6 +8,7 @@ import signal
 import socket
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -83,6 +84,8 @@ class ChatTCPServer:
         self._lock = threading.RLock()
         self._sessions: set[ClientSession] = set()
         self._users_by_lower: dict[str, ClientSession] = {}
+        self._chat_events = deque(maxlen=200)
+        self._chat_events_lock = threading.Lock()
 
         self.total_connections = 0
         self.total_messages = 0
@@ -226,6 +229,10 @@ class ChatTCPServer:
                 )
                 self._close_session(sess, notify_room=True)
 
+    def chat_events(self) -> list[dict[str, Any]]:
+        with self._chat_events_lock:
+            return list(self._chat_events)
+
     def _send_to_session(self, session: ClientSession, message: dict[str, Any]) -> bool:
         if session.closed:
             return False
@@ -236,11 +243,19 @@ class ChatTCPServer:
             try:
                 session.sock.sendall(raw)
                 if message.get('type') in ('message', 'private_message'):
+                    with self._chat_events_lock:
+                        self._chat_events.append({'timestamp': now_iso(), 'sender': message.get('sender'),
+                                                  'recipient': session.nickname, 'type': message.get('type'),
+                                                  'status': 'encaminhado_socket'})
                     logger.info('CHAT_EVENT remetente=%s destinatario=%s tipo=%s id=%s estado=encaminhado_socket',
                                 message.get('sender'), session.nickname, message.get('type'), message.get('msg_id'))
                 return True
             except OSError as exc:
                 if message.get('type') in ('message', 'private_message'):
+                    with self._chat_events_lock:
+                        self._chat_events.append({'timestamp': now_iso(), 'sender': message.get('sender'),
+                                                  'recipient': session.nickname, 'type': message.get('type'),
+                                                  'status': 'falha_envio'})
                     logger.info('CHAT_EVENT remetente=%s destinatario=%s tipo=%s id=%s estado=falha_envio',
                                 message.get('sender'), session.nickname, message.get('type'), message.get('msg_id'))
                 logger.debug("Erro ao enviar para %s: %s", session.addr, exc)
@@ -605,6 +620,7 @@ def main() -> None:
         port=diag_port,
         token=token,
         status_provider=combined_status,
+        events_provider=chat_server.chat_events,
     )
 
     stop_event = threading.Event()

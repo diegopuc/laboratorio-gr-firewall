@@ -2,6 +2,24 @@
   "use strict";
 
   const fwConfig = window.__FW_CONFIG__ || {};
+  let chatEventsTimer = null;
+  async function refreshChatEvents() {
+    try {
+      const response = await fetch('/api/chat-events');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Falha ao consultar eventos.');
+      document.getElementById('chat-events-output').textContent = data.events.map(e =>
+        `${e.timestamp} | ${e.sender} → ${e.recipient} | ${e.type} | ${e.status}`).join('\n') || 'Nenhuma mensagem encaminhada ainda.';
+    } catch (error) { document.getElementById('chat-events-output').textContent = error.message; }
+  }
+  document.getElementById('chat-events-start').addEventListener('click', () => {
+    refreshChatEvents();
+    if (!chatEventsTimer) chatEventsTimer = setInterval(refreshChatEvents, 2000);
+  });
+  document.getElementById('chat-events-stop').addEventListener('click', () => {
+    clearInterval(chatEventsTimer);
+    chatEventsTimer = null;
+  });
   async function refreshNat() {
     try {
       const [natResponse, eventsResponse] = await Promise.all([fetch('/api/nat'), fetch('/api/events')]);

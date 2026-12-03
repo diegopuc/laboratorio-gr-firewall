@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import logging
+import json
 import os
 import ipaddress
 import subprocess
+import urllib.request
+import urllib.error
 from collections import deque
 from datetime import datetime
 from typing import Any
@@ -82,6 +85,17 @@ def events():
     kernel = [line for line in result.stdout.splitlines() if "CHATLAB-" in line][-100:]
     return jsonify(events=list(reversed(AUDIT_EVENTS)), kernel=kernel,
                    kernel_error=result.stderr.strip() if result.returncode else "")
+
+@app.get("/api/chat-events")
+def chat_events():
+    try:
+        req = urllib.request.Request(f"http://{SERVIDOR_IP}:{DIAG_HTTP_PORT}/chat-events",
+                                     headers={"X-ChatLab-Token": DIAG_TOKEN})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(req, timeout=4) as response:
+            return jsonify(json.load(response))
+    except (OSError, urllib.error.URLError, ValueError) as exc:
+        return jsonify(error=f"Não foi possível consultar eventos do servidor: {exc}"), 503
 
 @app.route("/api/nat", methods=["GET", "POST"])
 def nat_experiment():

@@ -65,6 +65,13 @@
       <!-- 9.1 Visão Geral -->
       <section class="section-view active" id="section-overview">
         <div class="card">
+          <h3>Encaminhamento de mensagens</h3>
+          <p>Eventos do servidor sem conteúdo. Encaminhamento ao socket não confirma o recebimento pelo destinatário.</p>
+          <button type="button" class="btn btn-primary" id="chat-events-start">Acompanhar</button>
+          <button type="button" class="btn btn-secondary" id="chat-events-stop">Parar</button>
+          <pre class="code-block mono" id="chat-events-output">Aguardando acompanhamento.</pre>
+        </div>
+        <div class="card">
           <h3>NAT e eventos do laboratório</h3>
           <p>O SNAT altera o endereço de origem visto pelo servidor. Afeta novas conexões; reconecte o chat após alterar. Os dados abaixo vêm de iptables e conntrack.</p>
           <button type="button" class="btn btn-primary" id="nat-on">Ativar SNAT</button>

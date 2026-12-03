@@ -3,9 +3,26 @@ import urllib.error
 import urllib.request
 import ipaddress
 import os
+import socket
 from urllib.parse import urlsplit
 from abrir_navegador import abrir
 import chat_terminal
+
+
+def rede_local():
+    """Obtém o IP usado pela rota padrão sem enviar tráfego à internet."""
+    configurada = os.environ.get('CHATLAB_REDE_ALUNO', '').strip()
+    if configurada:
+        return configurada
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(('1.1.1.1', 53))
+            endereco = ipaddress.IPv4Address(sock.getsockname()[0])
+            if endereco.is_loopback or endereco.is_unspecified:
+                raise ValueError('Endereço local inválido')
+            return str(endereco).rsplit('.', 1)[0]
+    except (OSError, ValueError):
+        return None
 
 
 def main():
@@ -18,11 +35,14 @@ def main():
             if choice not in ('1', '2'):
                 print('Opção inválida.')
                 continue
-            prefix = os.environ.get('CHATLAB_REDE_ALUNO', '10.132.3')
-            final = input(f'Último número do IP do grupo ({prefix}.?): ').strip()
+            prefix = rede_local()
+            if prefix:
+                final = input(f'Último número do IP do grupo ({prefix}.?; ou IP completo): ').strip()
+            else:
+                final = input('Não foi possível detectar a rede. Informe o IP completo do grupo: ').strip()
             port = input('Porta do seu cliente: ').strip()
             try:
-                address = ipaddress.IPv4Address(f'{prefix}.{final}' if final.isdigit() else final)
+                address = ipaddress.IPv4Address(f'{prefix}.{final}' if prefix and final.isdigit() else final)
                 if not port.isdigit() or not 1 <= int(port) <= 65535:
                     raise ValueError
             except ValueError:
