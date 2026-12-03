@@ -1,7 +1,7 @@
 """Abre no navegador a interface de um aluno, sem usar Docker local."""
-import ipaddress
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from abrir_navegador import abrir
 import chat_terminal
 
@@ -16,25 +16,24 @@ def main():
             if choice not in ('1', '2'):
                 print('Opção inválida.')
                 continue
-            host = input('IP do computador do grupo (ex.: 10.132.3.25): ').strip()
-            number = input('Número do cliente informado pelo grupo (1 a 64): ').strip()
-            port_text = input('Porta inicial do grupo informada pelo administrador [18080]: ').strip() or '18080'
+            url = input('Cole o endereço completo do seu cliente (ex.: http://10.132.3.3:18283): ').strip().rstrip('/')
             try:
-                address = ipaddress.ip_address(host)
-                if (address.version != 4 or not number.isdigit() or not 1 <= int(number) <= 64
-                        or not port_text.isdigit() or not 1024 <= int(port_text) <= 65535 - int(number)):
+                parts = urlsplit(url)
+                if parts.scheme != 'http' or not parts.hostname or not parts.port or parts.path or parts.query or parts.fragment:
                     raise ValueError
             except ValueError:
-                print('Informe um IPv4, número de cliente e porta inicial válidos.')
+                print('Informe o endereço completo mostrado pelo anfitrião, por exemplo http://10.132.3.3:18283.')
                 continue
-            url = f'http://{address}:{int(port_text) + int(number)}'
             print(f'Endereço da sua sala: {url}')
             try:
                 with chat_terminal.OPENER.open(url + '/api/health', timeout=3) as response:
                     if response.status != 200:
                         print('O cliente não respondeu normalmente; confira com o administrador.')
-            except (OSError, urllib.error.URLError):
-                print('Não foi possível verificar o cliente. Confira o IP, o número e a rede do grupo.')
+                        continue
+            except (OSError, urllib.error.URLError) as exc:
+                print(f'Não foi possível acessar {url}: {exc}')
+                print('Confira o endereço completo, os containers e a porta TCP no anfitrião.')
+                continue
             if choice == '1':
                 nickname = input('Seu apelido: ').strip()
                 if nickname:
