@@ -81,7 +81,15 @@ def main(argv=None):
             if not message:
                 continue
             if message == '/ajuda':
-                print('/privado APELIDO MENSAGEM | /usuarios | /info | /https | /navegador | /sair')
+                print('/privado APELIDO MENSAGEM | /usuarios | /info | /https | /reconectar | /navegador | /sair')
+                continue
+            if message == '/reconectar':
+                try:
+                    print('Reconectando...')
+                    result = request(base, '/api/reconnect', {'nickname': args.apelido})
+                    print('Reconectado à sala.' if result.get('ok') else result.get('error', 'Não foi possível reconectar.'))
+                except RuntimeError as error:
+                    print(error)
                 continue
             if message == '/navegador':
                 abrir(base)

@@ -30,7 +30,8 @@ def executar(config):
             return []
         rules = response.get('rules', [])
         for i, rule in enumerate(rules, 1):
-            print(f"{i}. {rule['chain']} {rule['src']} -> {rule['dst']} {rule['protocol']} "
+            print(f"\n{i}. {rule.get('description') or 'Regra sem descrição'}")
+            print(f"   {rule['chain']} {rule['src']} -> {rule['dst']} {rule['protocol']} "
                   f"porta {rule['port_display']} {rule['action']} | "
                   f"{rule['packets']} pacotes, {rule['bytes']} bytes | {'ativa' if rule['enabled'] else 'inativa'}")
             print(f"   {rule['iptables_command']}")
@@ -63,11 +64,15 @@ def executar(config):
                     print('Ação inválida.')
                     continue
                 chat_port = config['services']['firewall']['environment'].get('CHAT_TCP_PORT', '5000')
+                target_name = clients[int(choice) - 1][0] if int(choice) else 'Todos os clientes'
+                service_name = 'chat' if option == '2' else 'HTTPS'
+                description = f'Bloqueio de {service_name} — {target_name} ({action})'
                 payload = {'chain': 'FORWARD', 'src': clients[int(choice) - 1][1] if int(choice) else '',
                            'protocol': 'tcp', 'dport': str(chat_port if option == '2' else 443),
-                           'action': action, 'position': 'top'}
+                           'action': action, 'position': 'top', 'description': description}
                 preview = api('/api/rules/preview', 'POST', payload)
                 if preview and preview.get('ok'):
+                    print('Nome:', description)
                     print('Comando:', preview['iptables_command'])
                     if input('Aplicar regra? [s/N]: ').strip().lower() == 's':
                         result = api('/api/rules', 'POST', payload)
