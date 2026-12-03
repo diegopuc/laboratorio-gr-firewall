@@ -5,11 +5,30 @@ import ipaddress
 import json
 import os
 import pathlib
+import socket
 import subprocess
 import sys
 import tempfile
 
 os.environ['DOCKER_API_VERSION'] = os.environ.get('CHATLAB_DOCKER_API_VERSION', '1.44')
+
+
+def portas_livres(base, quantidade):
+    """Verifica temporariamente a disponibilidade das portas IPv4 do anfitrião."""
+    sockets = []
+    try:
+        for port in range(base, base + quantidade + 1):
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sockets.append(sock)
+            if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            sock.bind(('0.0.0.0', port))
+        return True
+    except OSError:
+        return False
+    finally:
+        for sock in sockets:
+            sock.close()
 
 
 def escolher_endereco():
@@ -73,23 +92,28 @@ def main():
     if address.version != 4 or address.is_loopback or address.is_unspecified:
         parser.error('Informe um IPv4 da rede local, diferente de 127.0.0.1.')
     if args.porta_base is None:
-        print('\nFaixa de portas (painel e portas seguintes para os clientes):')
-        print('1 - 18080 em diante (padrão)\n2 - 20080 em diante\n3 - 21080 em diante\n4 - Informar outra porta inicial')
+        faixas = [port for port in range(18080, 40000, 100)
+                  if not 19000 <= port <= 19999 and portas_livres(port, args.quantidade)][:3]
+        if not faixas:
+            parser.error('Não foi encontrada uma faixa de portas disponível. Verifique os serviços em execução.')
+        print('\nFaixas disponíveis agora (painel e portas seguintes para os clientes):')
+        for index, port in enumerate(faixas, 1):
+            print(f'{index} - {port} a {port + args.quantidade}' + (' (recomendada)' if index == 1 else ''))
         while True:
             selection = input('Escolha [1]: ').strip() or '1'
-            if selection in ('1', '2', '3'):
-                base = {'1': 18080, '2': 20080, '3': 21080}[selection]
-                break
-            if selection == '4':
-                value = input('Porta inicial (1024 a 65471): ').strip()
-                if value.isdigit() and 1024 <= int(value) <= 65535 - args.quantidade:
-                    base = int(value)
+            if selection.isdigit() and 1 <= int(selection) <= len(faixas):
+                base = faixas[int(selection) - 1]
+                if portas_livres(base, args.quantidade):
                     break
-            print('Escolha uma opção e uma porta válidas.')
+                print('Essa faixa acabou de ser ocupada. Escolha outra opção.')
+            else:
+                print('Escolha uma das opções apresentadas.')
     else:
         base = args.porta_base
     if not 1024 <= base <= 65535 - args.quantidade:
         parser.error('Porta inicial fora do intervalo permitido para essa quantidade de clientes.')
+    if not portas_livres(base, args.quantidade):
+        parser.error(f'Alguma porta entre {base} e {base + args.quantidade} está ocupada. Escolha outra faixa.')
     root = pathlib.Path(__file__).resolve().parent.parent
     result = subprocess.run(['docker', 'compose', 'config', '--format', 'json'], cwd=root, check=True, capture_output=True, text=True, encoding='utf-8')
     config = json.loads(result.stdout)
