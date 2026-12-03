@@ -5,6 +5,7 @@
 1. No computador escolhido para hospedar o grupo, inicie o Docker e tenha Docker Compose e Python 3 instalados. Todos devem estar na mesma rede local.
 2. No Linux, execute `bash iniciar-grupo.sh`. No Windows, execute `iniciar-grupo.bat`. Escolha **1 - Configurar e iniciar laboratório** e informe a quantidade de clientes (1 a 64) ao criar uma configuração.
 3. O programa detecta o IPv4 automaticamente. Se houver várias interfaces, escolha a que está conectada à rede do grupo. Aguarde a construção e inicialização.
+   O menu usa por padrão a API Docker 1.44; para outro ambiente, defina `CHATLAB_DOCKER_API_VERSION` antes de executá-lo.
 4. Abra o painel do professor em `http://127.0.0.1:18080` nesse computador. Distribua aos alunos os endereços mostrados pelo programa: a porta inicial é 18081, aumentando uma para cada cliente. Cada aluno deve usar um cliente diferente.
 5. Em cada cliente, escolha um apelido diferente e conecte. Experimente conversas e o botão de teste HTTPS. No painel, crie uma regra pronta para bloquear TCP do chat ou HTTPS, informando o IP do cliente para restringir o bloqueio. Consulte os contadores.
 6. Na visão geral do painel, ative SNAT e reconecte os clientes para observar a regra e as entradas originais e de resposta no conntrack. O endereço visto pelo servidor será o endereço do firewall na rede do servidor. Desative o SNAT e reconecte para comparar. Os eventos administrativos são mantidos em memória; a leitura dos registros LOG do kernel depende das permissões disponibilizadas pelo Docker.

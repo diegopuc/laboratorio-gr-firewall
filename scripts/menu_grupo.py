@@ -1,9 +1,14 @@
 """Menu do laboratório de grupo para Linux e Windows."""
 import json
+import os
 import pathlib
 import subprocess
 import sys
 import webbrowser
+
+# O laboratório usa uma API compatível com o servidor Docker do ambiente.
+# CHATLAB_DOCKER_API_VERSION permite ajustar para instalações diferentes.
+os.environ['DOCKER_API_VERSION'] = os.environ.get('CHATLAB_DOCKER_API_VERSION', '1.44')
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONFIG = ROOT / 'compose.grupo.json'

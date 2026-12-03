@@ -3,9 +3,12 @@ import argparse
 import copy
 import ipaddress
 import json
+import os
 import pathlib
 import subprocess
 import sys
+
+os.environ['DOCKER_API_VERSION'] = os.environ.get('CHATLAB_DOCKER_API_VERSION', '1.44')
 
 
 def escolher_endereco():
