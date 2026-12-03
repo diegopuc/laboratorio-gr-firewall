@@ -17,14 +17,16 @@ def main():
                 continue
             host = input('IP do computador do grupo (ex.: 10.132.3.25): ').strip()
             number = input('Número do cliente informado pelo grupo (1 a 64): ').strip()
+            port_text = input('Porta inicial do grupo informada pelo administrador [18080]: ').strip() or '18080'
             try:
                 address = ipaddress.ip_address(host)
-                if address.version != 4 or not number.isdigit() or not 1 <= int(number) <= 64:
+                if (address.version != 4 or not number.isdigit() or not 1 <= int(number) <= 64
+                        or not port_text.isdigit() or not 1024 <= int(port_text) <= 65535 - int(number)):
                     raise ValueError
             except ValueError:
-                print('Informe um IPv4 e um número de cliente entre 1 e 64.')
+                print('Informe um IPv4, número de cliente e porta inicial válidos.')
                 continue
-            url = f'http://{address}:{18080 + int(number)}'
+            url = f'http://{address}:{int(port_text) + int(number)}'
             print(f'Endereço da sua sala: {url}')
             try:
                 with urllib.request.urlopen(url + '/api/health', timeout=3) as response:

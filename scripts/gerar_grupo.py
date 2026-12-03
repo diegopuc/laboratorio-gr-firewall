@@ -64,6 +64,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('quantidade', type=int, choices=range(1, 65))
     parser.add_argument('--endereco', help='IPv4 do computador anfitrião na rede do grupo (opcional)')
+    parser.add_argument('--porta-base', type=int, help='Porta do painel; clientes usam as portas seguintes')
     args = parser.parse_args()
     try:
         address = ipaddress.ip_address(args.endereco or escolher_endereco())
@@ -71,6 +72,24 @@ def main():
         parser.error('Endereço IP inválido.')
     if address.version != 4 or address.is_loopback or address.is_unspecified:
         parser.error('Informe um IPv4 da rede local, diferente de 127.0.0.1.')
+    if args.porta_base is None:
+        print('\nFaixa de portas (painel e portas seguintes para os clientes):')
+        print('1 - 18080 em diante (padrão)\n2 - 20080 em diante\n3 - 21080 em diante\n4 - Informar outra porta inicial')
+        while True:
+            selection = input('Escolha [1]: ').strip() or '1'
+            if selection in ('1', '2', '3'):
+                base = {'1': 18080, '2': 20080, '3': 21080}[selection]
+                break
+            if selection == '4':
+                value = input('Porta inicial (1024 a 65471): ').strip()
+                if value.isdigit() and 1024 <= int(value) <= 65535 - args.quantidade:
+                    base = int(value)
+                    break
+            print('Escolha uma opção e uma porta válidas.')
+    else:
+        base = args.porta_base
+    if not 1024 <= base <= 65535 - args.quantidade:
+        parser.error('Porta inicial fora do intervalo permitido para essa quantidade de clientes.')
     root = pathlib.Path(__file__).resolve().parent.parent
     result = subprocess.run(['docker', 'compose', 'config', '--format', 'json'], cwd=root, check=True, capture_output=True, text=True, encoding='utf-8')
     config = json.loads(result.stdout)
@@ -86,6 +105,7 @@ def main():
     reserved.add(gateway)
     services['firewall']['environment']['CHATLAB_CLIENT_COUNT'] = str(args.quantidade)
     services['firewall']['environment']['CHATLAB_CLIENT_FIRST_IP'] = str(subnet.network_address + 10)
+    services['firewall']['ports'][0]['published'] = str(base)
     for number in range(1, args.quantidade + 1):
         name = f'cliente{number:02d}'
         ip = str(subnet.network_address + 9 + number)
@@ -95,7 +115,7 @@ def main():
         item['container_name'] = item['hostname'] = name
         item['environment'].update(CONTAINER_NAME=name, CLIENT_LABEL=f'Cliente {number:02d}', DEFAULT_NICKNAME=f'Aluno{number:02d}', CLIENT_IP=ip)
         item['networks']['rede_clientes']['ipv4_address'] = ip
-        item['ports'] = [{'host_ip': str(address), 'target': 8080, 'published': str(18080 + number), 'protocol': 'tcp'}]
+        item['ports'] = [{'host_ip': str(address), 'target': 8080, 'published': str(base + number), 'protocol': 'tcp'}]
         services[name] = item
     output = root / 'compose.grupo.json'
     temp_path = None
@@ -115,9 +135,9 @@ def main():
         if temp_path is not None and temp_path.exists():
             temp_path.unlink()
     print(f'Configuração criada: {output}')
-    print('Painel do professor: http://127.0.0.1:18080')
+    print(f'Painel do professor: http://127.0.0.1:{base}')
     for number in range(1, args.quantidade + 1):
-        print(f'Cliente {number:02d}: http://{address}:{18080 + number}')
+        print(f'Cliente {number:02d}: http://{address}:{base + number}')
     print('Iniciar: docker compose -f compose.grupo.json up -d --build')
 
 
