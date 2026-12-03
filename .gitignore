@@ -1,0 +1,22 @@
+# Ambientes virtuais Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Variáveis locais
+.env
+
+# Capturas temporárias e artefatos de execução
+captures/*.pcap
+artifacts/
+test-results/
+playwright-report/
+
+# Pacote final gerado (mantido apenas quando solicitado na entrega)
+*.log
+.DS_Store
+Thumbs.db
+compose.grupo.json

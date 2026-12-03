@@ -1,1 +1,202 @@
-# laboratorio-gr-firewall
+# ChatLab — Laboratório de Redes, Sockets e Firewall
+
+## Laboratório em grupo na rede local (Windows)
+
+1. Abra o Docker Desktop no computador escolhido para hospedar o grupo e instale Python 3 com o comando `py` disponível. Todos devem estar na mesma rede local.
+2. Execute `iniciar-grupo.bat` e informe a quantidade de clientes (1 a 64).
+3. O programa detecta o IPv4 automaticamente. Se houver várias interfaces, escolha a que está conectada à rede do grupo. Aguarde a construção e inicialização.
+4. Abra o painel do professor em `http://127.0.0.1:18080` nesse computador. Distribua aos alunos os endereços mostrados pelo programa: a porta inicial é 18081, aumentando uma para cada cliente. Cada aluno deve usar um cliente diferente.
+5. Em cada cliente, escolha um apelido diferente e conecte. Experimente conversas e o botão de teste HTTPS. No painel, crie uma regra pronta para bloquear TCP do chat ou HTTPS, informando o IP do cliente para restringir o bloqueio. Consulte os contadores.
+6. Na visão geral do painel, ative SNAT e reconecte os clientes para observar a regra e as entradas originais e de resposta no conntrack. O endereço visto pelo servidor será o endereço do firewall na rede do servidor. Desative o SNAT e reconecte para comparar. Os eventos administrativos são mantidos em memória; a leitura dos registros LOG do kernel depende das permissões disponibilizadas pelo Docker.
+
+Para parar o grupo, execute `docker compose -f compose.grupo.json down` na pasta do projeto. Caso o computador possua um firewall local, ele deve permitir as portas dos clientes na rede de sala; o ChatLab não altera as regras do sistema hospedeiro. As páginas dos clientes não possuem controle individual de acesso, portanto use uma rede de laboratório confiável.
+
+### Roteiro de teste no laboratório
+
+Cada grupo escolhe um computador anfitrião e uma pessoa para administrar o firewall. O anfitrião precisa de Docker Desktop, Docker Compose e Python 3 (`py`); os demais computadores precisam apenas de navegador e acesso ao anfitrião pela rede local. Se o administrador também quiser conversar, conte-o entre os clientes.
+
+1. **Inicie o grupo.** No anfitrião, abra o Docker Desktop e execute `iniciar-grupo.bat`. Informe a quantidade de participantes que conversarão. Se houver várias interfaces, escolha a que mostra o endereço da rede do laboratório, por exemplo `10.132.3.25`. Aguarde a inicialização e anote os endereços mostrados.
+2. **Distribua os clientes.** No exemplo acima, os primeiros endereços são `http://10.132.3.25:18081`, `:18082`, `:18083` e `:18084`. Cada aluno abre um endereço diferente em seu próprio computador. O administrador abre `http://127.0.0.1:18080` no anfitrião.
+3. **Conversem.** Cada aluno informa um apelido distinto e clica em **Conectar**. Enviem mensagens para Todos e mensagens privadas. Em **Informações da Comunicação**, observem o IP interno, a porta de origem e o destino TCP. Os IPs internos dos clientes, como `172.28.10.10`, são distintos dos IPs `10.132.3.X` dos computadores físicos.
+4. **Bloqueiem um cliente.** No painel, abram **Regras de Firewall**, escolham **Bloquear chat TCP**, selecionem um cliente e confiram a prévia do comando. Apliquem a regra no topo. Tentem enviar mensagens do cliente escolhido e dos demais; observem o estado da conexão e os contadores. Removam a regra e, se necessário, reconectem o cliente.
+5. **Bloqueiem HTTPS.** No cliente escolhido, cliquem em **Testar HTTPS do container** e observem o resultado. No firewall, selecionem **Bloquear HTTPS TCP 443** e o mesmo cliente, apliquem a regra e repitam o teste. Consultem os contadores e depois removam a regra. O destino é um serviço HTTPS interno com certificado próprio para o experimento.
+6. **Observem NAT.** Na visão geral, cliquem em **Ativar SNAT** e estabeleçam novas conexões, reconectando os clientes. Cliquem em **Atualizar registros** e comparem os dados originais e de resposta apresentados pelo conntrack. Desativem o SNAT e estabeleçam novas conexões para comparar. Uma conexão anterior pode manter sua tradução até ser encerrada.
+7. **Examinem os registros.** Na visão geral, consultem os eventos administrativos e as regras NAT. Em **Regras de Firewall** e **Monitoramento**, observem os contadores; em **Conexões**, consultem o conntrack. Para registrar pacotes no kernel, adicionem uma regra `LOG` antes da regra terminal. A disponibilidade desse registro no painel depende das permissões do Docker; `LOG` sozinho não bloqueia o pacote.
+8. **Encerrem.** Removam as regras de experimento ou restaurem a configuração inicial. No anfitrião, na pasta do projeto, executem `docker compose -f compose.grupo.json down`.
+
+Se outro computador não abrir o cliente, verifiquem se o IPv4 escolhido é o da rede da sala, se a rede permite comunicação entre alunos e se o firewall do Windows permite as portas usadas. Se um grupo usar quatro clientes, serão as portas TCP 18081 a 18084. O painel administrativo é acessível somente no anfitrião. A disponibilidade entre computadores da rede `10.132.3.X` deve ser confirmada no próprio laboratório.
+
+Aplicação educacional local em Docker Compose para aulas práticas de **Gerência de Redes**, combinando um sistema de bate-papo multi-cliente inspirado nas antigas salas de bate-papo (com **sockets TCP reais** em Python) e um **Firewall Linux real (`iptables`)** com roteamento entre sub-redes isoladas, rastreamento `conntrack` e captura de pacotes `tcpdump`.
+
+---
+
+## Objetivos Educacionais
+
+- Comunicação cliente-servidor com sockets TCP reais e protocolo JSON delimitado por `\n`.
+- Diferenças práticas entre TCP, UDP e ICMP.
+- Endereçamento IPv4, sub-redes, portas efêmeras/de serviço, gateway e roteamento explícito.
+- Filtragem Linux (`iptables`) nas cadeias `FORWARD`, `INPUT` e `OUTPUT`.
+- Políticas `ACCEPT`, `DROP`, `REJECT` (`tcp-reset` / ICMP) e `LOG`.
+- Ordem de processamento (*first-match*) e bloqueio de conexões TCP já estabelecidas.
+- Monitoramento de contadores, captura comparativa de pacotes (`tcpdump` / PCAP) e modelo **FCAPS**.
+
+---
+
+## Pré-requisitos
+
+- **Docker** (Docker Desktop no Windows/macOS ou Docker Engine no Linux).
+- **Docker Compose v2** (`docker compose version`).
+- **Windows:** PowerShell (incluso no Windows) para executar `menu.bat` / `menu.ps1`.
+- **Linux:** Bash para executar `menu.sh` e os scripts em `scripts/`.
+- Para executar a suíte de testes automatizados no host: Python 3.12+ com `pytest`, `requests` e `playwright`.
+
+---
+
+## Arquitetura e Topologia de Rede
+
+O ambiente cria **5 containers** distribuídos em **2 redes bridge Docker**:
+
+```text
+REDE DOS CLIENTES (rede_clientes — 172.28.10.0/24)
+  ├── cliente01 (172.28.10.10) ─┐
+  ├── cliente02 (172.28.10.11) ─┼──► firewall (172.28.10.254 | 172.28.20.254)
+  └── cliente03 (172.28.10.12) ─┘           │
+                                            ▼
+                              servidor (172.28.20.10)
+                     REDE DO SERVIDOR (rede_servidor — 172.28.20.0/24)
+```
+
+- O navegador comunica-se com a interface Web de cada cliente via **HTTP / WebSocket** (`127.0.0.1:18081..18083`).
+- Cada container cliente mantém uma **conexão socket TCP real** até `172.28.20.10:5000`, atravessando obrigatoriamente o container `firewall`.
+- Não há `network_mode: host`, `privileged: true` nem montagem do socket Docker. As portas internas `5000/tcp` e `5001/udp` não são publicadas no host.
+
+Consulte também [docs/arquitetura.md](docs/arquitetura.md) e [docs/protocolo-chat.md](docs/protocolo-chat.md).
+
+---
+
+## Tecnologias Utilizadas
+
+- Docker & Docker Compose
+- Python 3.12 (`python:3.12-slim-bookworm`)
+- Biblioteca padrão `socket` (TCP e UDP) + `threading`
+- Flask, `flask-sock`, `simple-websocket`, `requests`
+- HTML5, CSS3 e JavaScript puro (100% locais, sem CDNs externas)
+- Linux `iptables`, `conntrack`, `iproute2`, `tcpdump`, `iputils-ping`
+- `pytest` e `playwright`
+
+---
+
+## Instalação e Inicialização
+
+### 1. Clonar / extrair e configurar variáveis (opcional)
+As portas e sub-redes padrão podem ser ajustadas copiando `.env.example` para `.env` (os menus criam `.env` automaticamente se não existir):
+
+### 2. Inicialização no Windows
+Execute na raiz do projeto:
+```bat
+menu.bat
+```
+Ou diretamente via PowerShell:
+```powershell
+.\menu.ps1
+```
+Escolha a opção **1 - Iniciar laboratorio**. O script verifica Docker, Compose, conflitos de porta e sub-rede, constrói os containers e aguarda todos os healthchecks antes de exibir os endereços.
+
+### 3. Inicialização no Linux
+```bash
+chmod +x menu.sh scripts/*.sh
+./menu.sh
+```
+Escolha a opção **1 - Iniciar laboratorio**.
+
+### 4. Inicialização direta via Docker Compose
+```bash
+docker compose up -d --build
+```
+
+---
+
+## Endereços de Acesso (Somente Localhost `127.0.0.1`)
+
+| Interface | Endereço padrão | Container | IP interno |
+|---|---|---|---|
+| **Firewall Manager** | `http://127.0.0.1:18080` | `firewall` | `172.28.10.254` / `172.28.20.254` |
+| **Cliente 01** | `http://127.0.0.1:18081` | `cliente01` | `172.28.10.10` |
+| **Cliente 02** | `http://127.0.0.1:18082` | `cliente02` | `172.28.10.11` |
+| **Cliente 03** | `http://127.0.0.1:18083` | `cliente03` | `172.28.10.12` |
+| **Servidor de Chat** | *(interno — sem porta Web no host)* | `servidor` | `172.28.20.10` (`5000/tcp`, `5001/udp`) |
+
+*(Nota: o Cliente 03 responde em `http://127.0.0.1:18083`.)*
+
+---
+
+## Funcionamento dos Sockets e do Firewall
+
+### Sockets (`servidor/` e `cliente/`)
+- O servidor TCP (`servidor/server.py`) aceita conexões na porta `5000`, enquadra mensagens JSON delimitadas por `\n` (`LineFrameBuffer`), impede apelidos duplicados, roteia mensagens públicas/privadas e emite `message_ack` e `heartbeat_ack`.
+- O cliente (`cliente/socket_client.py`) monitora confirmações e envia heartbeats a cada `4s` (timeout padrão `10s`), permitindo detectar falhas silenciosas causadas por regras `DROP` mesmo com o socket TCP aberto.
+- O serviço UDP auxiliar (`servidor/udp_server.py`, porta `5001`) permite experimentos comparativos entre TCP e UDP.
+
+### Firewall Linux (`firewall/`)
+- A cadeia padrão `FORWARD` possui política `DROP` e delega a avaliação para a cadeia dedicada `CHATLAB_FORWARD`.
+- Não há regra genérica `ESTABLISHED,RELATED` antes das regras do laboratório, permitindo bloquear conexões já estabelecidas em tempo real.
+- Exemplos de regras geradas pelo painel:
+
+```bash
+# Bloquear Cliente 02 na porta do chat com DROP
+iptables -I FORWARD 1 \
+  -s 172.28.10.11 \
+  -d 172.28.20.10 \
+  -p tcp \
+  --dport 5000 \
+  -j DROP
+
+# Rejeitar conexões TCP com TCP RST imediato
+iptables -I FORWARD 1 \
+  -s 172.28.10.10 \
+  -d 172.28.20.10 \
+  -p tcp \
+  --dport 5000 \
+  -j REJECT --reject-with tcp-reset
+```
+
+---
+
+## Experimentos e Guias
+
+- **Guia do Aluno (sem respostas conceituais):** [docs/guia-aluno.md](docs/guia-aluno.md)
+- **Guia do Professor (resultados esperados):** [docs/guia-professor.md](docs/guia-professor.md)
+- **Catálogo dos 10 Experimentos:** [docs/experimentos.md](docs/experimentos.md)
+
+---
+
+## Testes Automatizados
+
+Com o ambiente Docker em execução:
+
+```bash
+# Testes unitários (sem depender do Docker)
+pytest tests/unit -v
+
+# Testes de integração + teste obrigatório de isolamento (Docker real)
+pytest tests/integration -v
+
+# Testes ponta a ponta com Playwright (navegador real + backend real)
+pytest tests/e2e -v
+```
+
+---
+
+## Solução de Problemas
+
+Consulte [docs/troubleshooting.md](docs/troubleshooting.md) ou execute a opção **8 - Executar testes de conectividade** no menu (`./scripts/check-network.sh` no Linux).
+
+---
+
+## Remoção do Ambiente
+
+Pelo menu interativo, escolha a opção **9 - Remover ambiente**, ou execute:
+
+```bash
+docker compose down --rmi local --volumes --remove-orphans
+```

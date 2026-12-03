@@ -1,0 +1,91 @@
+"""Gera configuração Compose para um grupo, sem alterar o arquivo original."""
+import argparse
+import copy
+import ipaddress
+import json
+import pathlib
+import subprocess
+
+
+def escolher_endereco():
+    command = ("Get-NetIPConfiguration | Where-Object { $_.IPv4Address -and "
+               "$_.NetAdapter.Status -eq 'Up' } | ForEach-Object { "
+               "$cfg = $_; $_.IPv4Address | ForEach-Object { "
+               "[PSCustomObject]@{ interface = $cfg.InterfaceAlias; ip = $_.IPAddress; "
+               "gateway = [bool]$cfg.IPv4DefaultGateway } } } | ConvertTo-Json -Compress")
+    try:
+        result = subprocess.run(['powershell', '-NoProfile', '-Command', command],
+                                check=True, capture_output=True, text=True, encoding='utf-8')
+        interfaces = json.loads(result.stdout or '[]')
+        if isinstance(interfaces, dict):
+            interfaces = [interfaces]
+        candidates = []
+        for item in interfaces:
+            address = ipaddress.ip_address(item['ip'])
+            if address.version == 4 and not (address.is_loopback or address.is_link_local):
+                candidates.append(item)
+        candidates.sort(key=lambda item: not item['gateway'])
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError):
+        candidates = []
+    if not candidates:
+        return input('Não foi possível detectar o IPv4. Informe o endereço da rede local: ').strip()
+    print('\nInterfaces IPv4 disponíveis:')
+    for index, item in enumerate(candidates, 1):
+        print(f"{index} - {item['interface']}: {item['ip']}" + (' (gateway padrão)' if item['gateway'] else ''))
+    if len(candidates) == 1:
+        return candidates[0]['ip']
+    while True:
+        selection = input('Escolha a interface conectada à rede do grupo [1]: ').strip() or '1'
+        if selection.isdigit() and 1 <= int(selection) <= len(candidates):
+            return candidates[int(selection) - 1]['ip']
+        print('Seleção inválida.')
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('quantidade', type=int, choices=range(1, 65))
+    parser.add_argument('--endereco', help='IPv4 do computador anfitrião na rede do grupo (opcional)')
+    args = parser.parse_args()
+    try:
+        address = ipaddress.ip_address(args.endereco or escolher_endereco())
+    except ValueError:
+        parser.error('Endereço IP inválido.')
+    if address.version != 4 or address.is_loopback or address.is_unspecified:
+        parser.error('Informe um IPv4 da rede local, diferente de 127.0.0.1.')
+    root = pathlib.Path(__file__).resolve().parent.parent
+    result = subprocess.run(['docker', 'compose', 'config', '--format', 'json'], cwd=root, check=True, capture_output=True, text=True, encoding='utf-8')
+    config = json.loads(result.stdout)
+    services = config['services']
+    template = copy.deepcopy(services['cliente01'])
+    subnet = ipaddress.ip_network(template['environment']['CLIENT_SUBNET'])
+    if subnet.version != 4 or subnet.num_addresses < 128:
+        parser.error('A rede de clientes deve comportar os endereços do grupo.')
+    for name in ('cliente01', 'cliente02', 'cliente03'):
+        services.pop(name, None)
+    reserved = {services['firewall']['environment']['FIREWALL_CLIENT_IP'], str(subnet.network_address), str(subnet.broadcast_address)}
+    gateway = config['networks']['rede_clientes']['ipam']['config'][0].get('gateway')
+    reserved.add(gateway)
+    services['firewall']['environment']['CHATLAB_CLIENT_COUNT'] = str(args.quantidade)
+    services['firewall']['environment']['CHATLAB_CLIENT_FIRST_IP'] = str(subnet.network_address + 10)
+    for number in range(1, args.quantidade + 1):
+        name = f'cliente{number:02d}'
+        ip = str(subnet.network_address + 9 + number)
+        if ip in reserved or ipaddress.ip_address(ip) not in subnet:
+            parser.error(f'Endereço {ip} indisponível; ajuste a rede do laboratório.')
+        item = copy.deepcopy(template)
+        item['container_name'] = item['hostname'] = name
+        item['environment'].update(CONTAINER_NAME=name, CLIENT_LABEL=f'Cliente {number:02d}', DEFAULT_NICKNAME=f'Aluno{number:02d}', CLIENT_IP=ip)
+        item['networks']['rede_clientes']['ipv4_address'] = ip
+        item['ports'] = [{'host_ip': str(address), 'target': 8080, 'published': str(18080 + number), 'protocol': 'tcp'}]
+        services[name] = item
+    output = root / 'compose.grupo.json'
+    output.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(f'Configuração criada: {output}')
+    print('Painel do professor: http://127.0.0.1:18080')
+    for number in range(1, args.quantidade + 1):
+        print(f'Cliente {number:02d}: http://{address}:{18080 + number}')
+    print('Iniciar: docker compose -f compose.grupo.json up -d --build')
+
+
+if __name__ == '__main__':
+    main()

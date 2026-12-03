@@ -1,0 +1,229 @@
+name: chatlab
+
+services:
+  firewall:
+    build:
+      context: ./firewall
+      dockerfile: Dockerfile
+    container_name: firewall
+    hostname: firewall
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    sysctls:
+      - net.ipv4.ip_forward=1
+      - net.ipv4.conf.all.send_redirects=0
+      - net.ipv4.conf.default.send_redirects=0
+    environment:
+      - CONTAINER_NAME=firewall
+      - CLIENT_SUBNET=${CLIENT_SUBNET:-172.28.10.0/24}
+      - SERVER_SUBNET=${SERVER_SUBNET:-172.28.20.0/24}
+      - CLIENTE01_IP=${CLIENTE01_IP:-172.28.10.10}
+      - CLIENTE02_IP=${CLIENTE02_IP:-172.28.10.11}
+      - CLIENTE03_IP=${CLIENTE03_IP:-172.28.10.12}
+      - FIREWALL_CLIENT_IP=${FIREWALL_CLIENT_IP:-172.28.10.254}
+      - FIREWALL_SERVER_IP=${FIREWALL_SERVER_IP:-172.28.20.254}
+      - SERVIDOR_IP=${SERVIDOR_IP:-172.28.20.10}
+      - CHAT_TCP_PORT=${CHAT_TCP_PORT:-5000}
+      - DIAG_UDP_PORT=${DIAG_UDP_PORT:-5001}
+      - DIAG_HTTP_PORT=${DIAG_HTTP_PORT:-8090}
+      - WEB_PORT=8080
+      - CHATLAB_INTERNAL_TOKEN=${CHATLAB_INTERNAL_TOKEN:-chatlab-internal-diag-token}
+    ports:
+      - "127.0.0.1:${FIREWALL_WEB_PORT:-18080}:8080"
+    networks:
+      rede_clientes:
+        ipv4_address: ${FIREWALL_CLIENT_IP:-172.28.10.254}
+      rede_servidor:
+        ipv4_address: ${FIREWALL_SERVER_IP:-172.28.20.254}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  servidor:
+    build:
+      context: ./servidor
+      dockerfile: Dockerfile
+    container_name: servidor
+    hostname: servidor
+    depends_on:
+      firewall:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - CONTAINER_NAME=servidor
+      - CLIENT_SUBNET=${CLIENT_SUBNET:-172.28.10.0/24}
+      - SERVER_SUBNET=${SERVER_SUBNET:-172.28.20.0/24}
+      - SERVIDOR_IP=${SERVIDOR_IP:-172.28.20.10}
+      - FIREWALL_SERVER_IP=${FIREWALL_SERVER_IP:-172.28.20.254}
+      - CHAT_TCP_PORT=${CHAT_TCP_PORT:-5000}
+      - DIAG_UDP_PORT=${DIAG_UDP_PORT:-5001}
+      - DIAG_HTTP_PORT=${DIAG_HTTP_PORT:-8090}
+      - ROOM_NAME=${ROOM_NAME:-Sala Bate-Papo — Gerência de Redes}
+      - HEARTBEAT_TIMEOUT=${HEARTBEAT_TIMEOUT:-10}
+      - CHATLAB_INTERNAL_TOKEN=${CHATLAB_INTERNAL_TOKEN:-chatlab-internal-diag-token}
+    networks:
+      rede_servidor:
+        ipv4_address: ${SERVIDOR_IP:-172.28.20.10}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 4s
+    restart: unless-stopped
+
+  cliente01:
+    build:
+      context: ./cliente
+      dockerfile: Dockerfile
+    container_name: cliente01
+    hostname: cliente01
+    depends_on:
+      firewall:
+        condition: service_healthy
+      servidor:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - CONTAINER_NAME=cliente01
+      - CLIENT_LABEL=Cliente 01
+      - DEFAULT_NICKNAME=Aluno01
+      - CLIENT_IP=${CLIENTE01_IP:-172.28.10.10}
+      - CLIENT_SUBNET=${CLIENT_SUBNET:-172.28.10.0/24}
+      - SERVER_SUBNET=${SERVER_SUBNET:-172.28.20.0/24}
+      - FIREWALL_CLIENT_IP=${FIREWALL_CLIENT_IP:-172.28.10.254}
+      - SERVIDOR_IP=${SERVIDOR_IP:-172.28.20.10}
+      - CHAT_TCP_PORT=${CHAT_TCP_PORT:-5000}
+      - DIAG_UDP_PORT=${DIAG_UDP_PORT:-5001}
+      - DIAG_HTTP_PORT=${DIAG_HTTP_PORT:-8090}
+      - WEB_PORT=8080
+      - ROOM_NAME=${ROOM_NAME:-Sala Bate-Papo — Gerência de Redes}
+      - HEARTBEAT_INTERVAL=${HEARTBEAT_INTERVAL:-4}
+      - HEARTBEAT_TIMEOUT=${HEARTBEAT_TIMEOUT:-10}
+      - CHATLAB_INTERNAL_TOKEN=${CHATLAB_INTERNAL_TOKEN:-chatlab-internal-diag-token}
+    ports:
+      - "127.0.0.1:${CLIENTE01_WEB_PORT:-18081}:8080"
+    networks:
+      rede_clientes:
+        ipv4_address: ${CLIENTE01_IP:-172.28.10.10}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 4s
+    restart: unless-stopped
+
+  cliente02:
+    build:
+      context: ./cliente
+      dockerfile: Dockerfile
+    container_name: cliente02
+    hostname: cliente02
+    depends_on:
+      firewall:
+        condition: service_healthy
+      servidor:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - CONTAINER_NAME=cliente02
+      - CLIENT_LABEL=Cliente 02
+      - DEFAULT_NICKNAME=Aluno02
+      - CLIENT_IP=${CLIENTE02_IP:-172.28.10.11}
+      - CLIENT_SUBNET=${CLIENT_SUBNET:-172.28.10.0/24}
+      - SERVER_SUBNET=${SERVER_SUBNET:-172.28.20.0/24}
+      - FIREWALL_CLIENT_IP=${FIREWALL_CLIENT_IP:-172.28.10.254}
+      - SERVIDOR_IP=${SERVIDOR_IP:-172.28.20.10}
+      - CHAT_TCP_PORT=${CHAT_TCP_PORT:-5000}
+      - DIAG_UDP_PORT=${DIAG_UDP_PORT:-5001}
+      - DIAG_HTTP_PORT=${DIAG_HTTP_PORT:-8090}
+      - WEB_PORT=8080
+      - ROOM_NAME=${ROOM_NAME:-Sala Bate-Papo — Gerência de Redes}
+      - HEARTBEAT_INTERVAL=${HEARTBEAT_INTERVAL:-4}
+      - HEARTBEAT_TIMEOUT=${HEARTBEAT_TIMEOUT:-10}
+      - CHATLAB_INTERNAL_TOKEN=${CHATLAB_INTERNAL_TOKEN:-chatlab-internal-diag-token}
+    ports:
+      - "127.0.0.1:${CLIENTE02_WEB_PORT:-18082}:8080"
+    networks:
+      rede_clientes:
+        ipv4_address: ${CLIENTE02_IP:-172.28.10.11}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 4s
+    restart: unless-stopped
+
+  cliente03:
+    build:
+      context: ./cliente
+      dockerfile: Dockerfile
+    container_name: cliente03
+    hostname: cliente03
+    depends_on:
+      firewall:
+        condition: service_healthy
+      servidor:
+        condition: service_healthy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - CONTAINER_NAME=cliente03
+      - CLIENT_LABEL=Cliente 03
+      - DEFAULT_NICKNAME=Aluno03
+      - CLIENT_IP=${CLIENTE03_IP:-172.28.10.12}
+      - CLIENT_SUBNET=${CLIENT_SUBNET:-172.28.10.0/24}
+      - SERVER_SUBNET=${SERVER_SUBNET:-172.28.20.0/24}
+      - FIREWALL_CLIENT_IP=${FIREWALL_CLIENT_IP:-172.28.10.254}
+      - SERVIDOR_IP=${SERVIDOR_IP:-172.28.20.10}
+      - CHAT_TCP_PORT=${CHAT_TCP_PORT:-5000}
+      - DIAG_UDP_PORT=${DIAG_UDP_PORT:-5001}
+      - DIAG_HTTP_PORT=${DIAG_HTTP_PORT:-8090}
+      - WEB_PORT=8080
+      - ROOM_NAME=${ROOM_NAME:-Sala Bate-Papo — Gerência de Redes}
+      - HEARTBEAT_INTERVAL=${HEARTBEAT_INTERVAL:-4}
+      - HEARTBEAT_TIMEOUT=${HEARTBEAT_TIMEOUT:-10}
+      - CHATLAB_INTERNAL_TOKEN=${CHATLAB_INTERNAL_TOKEN:-chatlab-internal-diag-token}
+    ports:
+      - "127.0.0.1:${CLIENTE03_WEB_PORT:-18083}:8080"
+    networks:
+      rede_clientes:
+        ipv4_address: ${CLIENTE03_IP:-172.28.10.12}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 4s
+    restart: unless-stopped
+
+networks:
+  rede_clientes:
+    name: rede_clientes
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${CLIENT_SUBNET:-172.28.10.0/24}
+          gateway: ${CLIENT_DOCKER_GATEWAY:-172.28.10.1}
+
+  rede_servidor:
+    name: rede_servidor
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${SERVER_SUBNET:-172.28.20.0/24}
+          gateway: ${SERVER_DOCKER_GATEWAY:-172.28.20.1}

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChatLab — Bate-papo em Rede ({{ initial.info.client_label }})</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 7.1 Cabeçalho -->
+    <header class="chat-header">
+      <div class="brand-block">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">ChatLab — Bate-papo em Rede</h1>
+          <p class="room-subtitle" id="header-room">{{ initial.info.room_name }}</p>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <span class="meta-pill">Container: <strong class="mono" id="header-container">{{ initial.info.container_name }}</strong></span>
+        <span class="meta-pill">IP Cliente: <strong class="mono" id="header-client-ip">{{ initial.info.source_ip }}</strong></span>
+        <span class="meta-pill">IP Servidor: <strong class="mono" id="header-server-ip">{{ initial.info.dest_ip }}</strong></span>
+        <span class="meta-pill">Protocolo: <strong class="mono" id="header-protocol">{{ initial.info.protocol }}</strong></span>
+        <span class="meta-pill">Porta: <strong class="mono" id="header-port">{{ initial.info.dest_port }}</strong></span>
+        <span class="status-badge status-{{ initial.info.state }}" id="header-status-badge" data-state="{{ initial.info.state }}">
+          <span class="status-dot"></span>
+          <span id="header-status-label">{{ initial.info.state_label }}</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Banner de estado da comunicação -->
+    <div class="status-banner banner-{{ initial.info.state }}" id="status-banner">
+      <div>
+        <strong>Estado da comunicação:</strong>
+        <span id="status-reason">{{ initial.info.status_reason }}</span>
+      </div>
+      <span class="mono" id="ws-link-indicator" style="font-size: 11px; color: var(--text-muted);">
+        WebSocket local: conectando...
+      </span>
+    </div>
+
+    <!-- Área principal: Mensagens + Participantes -->
+    <main class="main-grid">
+      <section class="chat-panel" aria-label="Sala de bate-papo">
+        <div class="panel-header">
+          <h2 class="panel-title">Sala de Bate-papo</h2>
+          <span class="mono" style="font-size: 12px; color: var(--text-muted);" id="socket-endpoint-summary">
+            {{ initial.info.source_ip }} → {{ initial.info.dest_ip }}:{{ initial.info.dest_port }}
+          </span>
+        </div>
+
+        <!-- Controles de conexão -->
+        <div class="connection-controls">
+          <div class="field-group">
+            <label for="nickname-input">Apelido:</label>
+            <input type="text" id="nickname-input" maxlength="24" value="{{ initial.info.nickname }}" placeholder="Ex.: Aluno01">
+          </div>
+          <button type="button" class="btn btn-success" id="btn-connect">Conectar</button>
+          <button type="button" class="btn btn-danger" id="btn-disconnect">Desconectar</button>
+          <button type="button" class="btn btn-secondary" id="btn-reconnect">Reconectar</button>
+        </div>
+
+        <!-- 7.2 Área de mensagens -->
+        <div class="messages-list" id="messages-list" aria-live="polite">
+          <div class="empty-state" id="empty-messages">
+            Nenhuma mensagem exibida ainda. Clique em <strong>Conectar</strong> para entrar na sala via socket TCP.
+          </div>
+        </div>
+
+        <!-- 7.4 Envio de mensagens -->
+        <form class="composer" id="message-form">
+          <div class="field-group">
+            <label for="recipient-select">Para:</label>
+            <select id="recipient-select" aria-label="Destinatário">
+              <option value="all">Todos</option>
+            </select>
+          </div>
+          <input
+            type="text"
+            id="message-input"
+            maxlength="1000"
+            placeholder="Digite sua mensagem e pressione Enter..."
+            autocomplete="off"
+          >
+          <button type="submit" class="btn btn-primary" id="btn-send">Enviar</button>
+        </form>
+      </section>
+
+      <!-- 7.3 Participantes -->
+      <aside class="participants-panel" aria-label="Participantes conectados">
+        <div class="panel-header">
+          <h2 class="panel-title">Participantes</h2>
+          <span class="meta-pill"><strong id="participants-count">{{ initial.info.participants_count }}</strong> online</span>
+        </div>
+        <ul class="participants-list" id="participants-list"></ul>
+        <div class="participant-hint">
+          Clique em um participante para enviar uma mensagem privada, ou selecione <strong>Todos</strong> para mensagem pública.
+        </div>
+      </aside>
+    </main>
+
+    <!-- 7.5 Informações da Comunicação -->
+    <section class="tech-panel">
+      <button type="button" class="btn btn-primary" id="https-test">Testar HTTPS do container</button>
+      <span id="https-result" aria-live="polite"></span>
+      <p>Teste TLS na porta 443 do servidor do laboratório, usando certificado local.</p>
+    </section>
+    <script>
+      document.getElementById('https-test').addEventListener('click', async () => {
+        const result = document.getElementById('https-result');
+        result.textContent = 'Testando...';
+        try {
+          const response = await fetch('/api/https-test', {method: 'POST'});
+          const data = await response.json();
+          result.textContent = data.ok ? data.content : 'Comunicação indisponível: ' + data.error;
+        } catch (error) { result.textContent = 'Falha ao executar teste: ' + error.message; }
+      });
+    </script>
+    <details class="tech-panel" id="tech-panel">
+      <summary>
+        <span>Informações da Comunicação</span>
+        <span style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Clique para expandir/recolher métricas reais do socket TCP</span>
+      </summary>
+      <div class="tech-grid">
+        <div class="tech-card">
+          <div class="tech-label">IP de origem</div>
+          <div class="tech-value mono" id="tech-src-ip">{{ initial.info.source_ip }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Porta de origem</div>
+          <div class="tech-value mono" id="tech-src-port">{{ initial.info.source_port or "—" }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">IP de destino</div>
+          <div class="tech-value mono" id="tech-dst-ip">{{ initial.info.dest_ip }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Porta de destino</div>
+          <div class="tech-value mono" id="tech-dst-port">{{ initial.info.dest_port }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Protocolo</div>
+          <div class="tech-value mono" id="tech-protocol">{{ initial.info.protocol }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Estado da conexão</div>
+          <div class="tech-value" id="tech-state">{{ initial.info.state_label }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Último heartbeat confirmado</div>
+          <div class="tech-value mono" id="tech-heartbeat">{{ initial.info.last_heartbeat_ack or "—" }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Tempo de resposta (aplicação)</div>
+          <div class="tech-value mono" id="tech-rtt">{{ (initial.info.app_rtt_ms ~ " ms") if initial.info.app_rtt_ms is not none else "—" }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Mensagens enviadas</div>
+          <div class="tech-value mono" id="tech-sent">{{ initial.info.messages_sent }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Mensagens confirmadas</div>
+          <div class="tech-value mono" id="tech-confirmed">{{ initial.info.messages_confirmed }}</div>
+        </div>
+        <div class="tech-card">
+          <div class="tech-label">Mensagens recebidas</div>
+          <div class="tech-value mono" id="tech-received">{{ initial.info.messages_received }}</div>
+        </div>
+      </div>
+      <p class="tech-note">
+        Nota técnica: a comunicação do navegador até este container usa WebSocket local; a troca de mensagens com o servidor ocorre por socket TCP real atravessando o firewall Linux. Caso ocorra falha ou timeout, consulte o painel <strong>ChatLab — Firewall Manager</strong> para confirmar a causa nos contadores e capturas.
+      </p>
+    </details>
+  </div>
+
+  <script>
+    window.__CHATLAB_INITIAL__ = {{ initial | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChatLab — Firewall Manager</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="layout">
+    <!-- Menu lateral -->
+    <aside class="sidebar" aria-label="Menu de navegação do firewall">
+      <div class="sidebar-brand">
+        <div class="sidebar-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>ChatLab</h1>
+          <small>Firewall Manager</small>
+        </div>
+      </div>
+
+      <ul class="nav-list" id="sidebar-nav">
+        <li><button type="button" class="nav-btn active" data-section="overview">Visão Geral</button></li>
+        <li><button type="button" class="nav-btn" data-section="topology">Topologia</button></li>
+        <li><button type="button" class="nav-btn" data-section="devices">Dispositivos</button></li>
+        <li><button type="button" class="nav-btn" data-section="rules">Regras de Firewall</button></li>
+        <li><button type="button" class="nav-btn" data-section="connections">Conexões</button></li>
+        <li><button type="button" class="nav-btn" data-section="monitoring">Monitoramento</button></li>
+        <li><button type="button" class="nav-btn" data-section="capture">Captura de Pacotes</button></li>
+        <li><button type="button" class="nav-btn" data-section="diagnostics">Ferramentas de Diagnóstico</button></li>
+        <li><button type="button" class="nav-btn" data-section="experiments">Experimentos</button></li>
+        <li><button type="button" class="nav-btn" data-section="settings">Configurações</button></li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div><strong>Sub-rede Clientes:</strong> <span class="mono">{{ config.client_subnet }}</span></div>
+        <div><strong>Sub-rede Servidor:</strong> <span class="mono">{{ config.server_subnet }}</span></div>
+        <div style="margin-top: 6px;">
+          <strong>IP Forward:</strong>
+          <span id="sidebar-ipfwd" class="badge badge-gray">Verificando...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Conteúdo principal -->
+    <main class="content-area">
+      <header class="topbar">
+        <div>
+          <h2 class="topbar-title" id="topbar-section-title">Visão Geral</h2>
+          <div id="global-feedback" style="font-size: 12px; color: var(--text-muted);">
+            Painel integrado ao subsistema Linux iptables / conntrack / tcpdump.
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-secondary" id="btn-global-refresh">Atualizar dados</button>
+          <button type="button" class="btn btn-warning" id="btn-global-restore">Restaurar configuração inicial</button>
+        </div>
+      </header>
+
+      <div id="toast-area"></div>
+
+      <!-- 9.1 Visão Geral -->
+      <section class="section-view active" id="section-overview">
+        <div class="card">
+          <h3>NAT e eventos do laboratório</h3>
+          <p>O SNAT altera o endereço de origem visto pelo servidor. Afeta novas conexões; reconecte o chat após alterar. Os dados abaixo vêm de iptables e conntrack.</p>
+          <button type="button" class="btn btn-primary" id="nat-on">Ativar SNAT</button>
+          <button type="button" class="btn btn-secondary" id="nat-off">Desativar SNAT</button>
+          <button type="button" class="btn btn-secondary" id="nat-refresh">Atualizar registros</button>
+          <pre class="code-block mono" id="nat-output">Aguardando consulta.</pre>
+          <h4>Eventos administrativos (memória do painel)</h4>
+          <pre class="code-block mono" id="events-output">Aguardando consulta.</pre>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Regras configuradas</div>
+            <div class="kpi-value mono" id="ov-rules-count">0</div>
+            <div class="kpi-sub" id="ov-rules-enabled">0 habilitadas</div>
+          </div>
+          <div class="kpi-card kpi-green">
+            <div class="kpi-label">Pacotes permitidos (ACCEPT)</div>
+            <div class="kpi-value mono" id="ov-allowed-pkts">0</div>
+            <div class="kpi-sub">Contador acumulado</div>
+          </div>
+          <div class="kpi-card kpi-red">
+            <div class="kpi-label">Pacotes descartados (DROP)</div>
+            <div class="kpi-value mono" id="ov-dropped-pkts">0</div>
+            <div class="kpi-sub">Regras DROP + política padrão</div>
+          </div>
+          <div class="kpi-card kpi-amber">
+            <div class="kpi-label">Pacotes rejeitados (REJECT)</div>
+            <div class="kpi-value mono" id="ov-rejected-pkts">0</div>
+            <div class="kpi-sub">Com resposta RST / ICMP</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Bytes processados</div>
+            <div class="kpi-value mono" id="ov-total-bytes">0</div>
+            <div class="kpi-sub" id="ov-total-pkts-sub">0 pacotes totais</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Conexões TCP observadas</div>
+            <div class="kpi-value mono" id="ov-tcp-conns">0</div>
+            <div class="kpi-sub" id="ov-tcp-attempts">0 tentativas (SYN)</div>
+          </div>
+          <div class="kpi-card kpi-green">
+            <div class="kpi-label">Encaminhamento IPv4</div>
+            <div class="kpi-value" id="ov-ip-forward" style="font-size: 16px;">—</div>
+            <div class="kpi-sub mono">/proc/sys/net/ipv4/ip_forward</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Estado das Interfaces de Rede do Firewall</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Interface</th>
+                  <th>Estado</th>
+                  <th>Papel na Topologia</th>
+                  <th>Endereço IPv4</th>
+                  <th>MAC</th>
+                  <th>RX (Pacotes / Bytes)</th>
+                  <th>TX (Pacotes / Bytes)</th>
+                </tr>
+              </thead>
+              <tbody id="ov-interfaces-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9.2 Topologia -->
+      <section class="section-view" id="section-topology">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Diagrama da Infraestrutura e Comunicação Observada</h3>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="mono" style="font-size: 12px; color: var(--text-muted);" id="topo-verified-at">
+                Última verificação: —
+              </span>
+              <button type="button" class="btn btn-primary" id="btn-verify-topology">
+                Verificar conectividade agora
+              </button>
+            </div>
+          </div>
+
+          <div class="alert alert-info" style="margin-bottom: 14px;">
+            O estado exibido abaixo não é inferido pela existência de regras de firewall: ao clicar em <strong>Verificar conectividade agora</strong>, cada cliente executa um teste TCP real até o servidor (<span class="mono">{{ config.servidor_ip }}:{{ config.chat_tcp_port }}</span>) atravessando o firewall.
+          </div>
+
+          <div class="topology-stage" id="topology-stage">
+            <!-- Coluna Clientes -->
+            <div class="topo-subnet-box">
+              <div style="font-weight: 700; margin-bottom: 8px;">
+                Rede dos Clientes <span class="mono">({{ config.client_subnet }})</span>
+              </div>
+              <div class="topo-column" id="topo-clients-col"></div>
+            </div>
+
+            <!-- Coluna Firewall -->
+            <div class="topo-column">
+              <div class="topo-node firewall-node" id="topo-firewall-node">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <strong>Firewall Linux (Roteador)</strong>
+                  <span class="badge badge-blue" id="topo-fw-fwd-badge">ip_forward</span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 6px;" id="topo-fw-ifaces">
+                  Carregando interfaces...
+                </div>
+              </div>
+              <div class="alert alert-warn" style="font-size: 12px;">
+                Todo tráfego entre <span class="mono">{{ config.client_subnet }}</span> e <span class="mono">{{ config.server_subnet }}</span> atravessa a cadeia <span class="mono">FORWARD</span> deste container.
+              </div>
+            </div>
+
+            <!-- Coluna Servidor -->
+            <div class="topo-subnet-box">
+              <div style="font-weight: 700; margin-bottom: 8px;">
+                Rede do Servidor <span class="mono">({{ config.server_subnet }})</span>
+              </div>
+              <div class="topo-node" id="topo-server-node">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <strong>Servidor de Chat</strong>
+                  <span class="badge badge-gray" id="topo-srv-badge">Verificando...</span>
+                </div>
+                <div class="mono" style="font-size: 12px; margin-top: 6px;">
+                  IP: {{ config.servidor_ip }}<br>
+                  TCP Chat: {{ config.chat_tcp_port }} | UDP Teste: {{ config.diag_udp_port }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9.3 Dispositivos -->
+      <section class="section-view" id="section-devices">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Inventário Técnico dos Containers (Sem acesso ao socket Docker)</h3>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-devices">Atualizar dispositivos</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dispositivo</th>
+                  <th>Endereço IP</th>
+                  <th>Rede</th>
+                  <th>Interfaces</th>
+                  <th>Gateway / Rota para outra sub-rede</th>
+                  <th>Conectividade observada</th>
+                  <th>Detalhes</th>
+                </tr>
+              </thead>
+              <tbody id="devices-tbody"></tbody>
+            </table>
+          </div>
+          <div id="device-detail-box" class="card" style="margin-top: 12px; display: none; background: var(--surface-alt);"></div>
+        </div>
+      </section>
+
+      <!-- 9.4 Regras de Firewall -->
+      <section class="section-view" id="section-rules">
+        <div class="alert alert-info">
+          <strong>Sobre as cadeias e ações:</strong>
+          A cadeia <span class="mono">FORWARD</span> controla o tráfego roteado entre os clientes e o servidor (processado na ordem da primeira regra aplicável).
+          As cadeias <span class="mono">INPUT</span> e <span class="mono">OUTPUT</span> controlam pacotes destinados ou originados no próprio container firewall (acesso administrativo Web/diagnóstico é preservado automaticamente).
+          A ação <span class="mono">LOG</span> apenas registra informações do pacote e <strong>não</strong> decide sozinha se ele será permitido ou bloqueado.
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title" id="rule-form-title">Nova Regra de Firewall</h3>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-edit" style="display: none;">Cancelar edição</button>
+          </div>
+
+          <form id="rule-form">
+            <input type="hidden" id="rule-edit-id" value="">
+            <div class="form-field">
+              <label for="rule-preset">Regra pronta</label>
+              <select id="rule-preset">
+                <option value="">Personalizada</option>
+                <option value="chat">Bloquear chat TCP</option>
+                <option value="https">Bloquear HTTPS TCP 443</option>
+              </select>
+              <small>Informe o IP de origem para limitar a regra a um cliente; deixe vazio para todos.</small>
+            </div>
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="rule-chain">Cadeia</label>
+                <select id="rule-chain">
+                  <option value="FORWARD">FORWARD (clientes ↔ servidor)</option>
+                  <option value="INPUT">INPUT (destino: firewall)</option>
+                  <option value="OUTPUT">OUTPUT (origem: firewall)</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="rule-position">Posição</label>
+                <select id="rule-position">
+                  <option value="top">Topo da cadeia (1ª posição)</option>
+                  <option value="bottom">Final da cadeia</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="rule-src">IP / Sub-rede de origem</label>
+                <input type="text" id="rule-src" placeholder="Qualquer (ex.: {{ config.cliente02_ip }})">
+                <label for="rule-client">Ou selecionar cliente</label>
+                <select id="rule-client"><option value="">Todos os clientes</option>{% for device in config.devices if device.role == 'client' %}<option value="{{ device.ip }}">{{ device.name }} — {{ device.ip }}</option>{% endfor %}</select>
+              </div>
+              <div class="form-field">
+                <label for="rule-dst">IP / Sub-rede de destino</label>
+                <input type="text" id="rule-dst" placeholder="Qualquer (ex.: {{ config.servidor_ip }})">
+              </div>
+              <div class="form-field">
+                <label for="rule-protocol">Protocolo</label>
+                <select id="rule-protocol">
+                  <option value="all">Todos (all)</option>
+                  <option value="tcp">TCP</option>
+                  <option value="udp">UDP</option>
+                  <option value="icmp">ICMP</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="rule-sport">Porta de origem</label>
+                <input type="text" id="rule-sport" placeholder="Qualquer (ex.: 5000)">
+              </div>
+              <div class="form-field">
+                <label for="rule-dport">Porta de destino</label>
+                <input type="text" id="rule-dport" placeholder="Qualquer (ex.: 5000 ou 5000:5010)">
+              </div>
+              <div class="form-field">
+                <label for="rule-in-iface">Interface de entrada (-i)</label>
+                <select id="rule-in-iface">
+                  <option value="">Qualquer</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="rule-out-iface">Interface de saída (-o)</label>
+                <select id="rule-out-iface">
+                  <option value="">Qualquer</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="rule-ctstate">Estado conntrack</label>
+                <select id="rule-ctstate">
+                  <option value="">Qualquer</option>
+                  <option value="NEW">NEW</option>
+                  <option value="ESTABLISHED">ESTABLISHED</option>
+                  <option value="ESTABLISHED,RELATED">ESTABLISHED,RELATED</option>
+                  <option value="NEW,ESTABLISHED">NEW,ESTABLISHED</option>
+                  <option value="INVALID">INVALID</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="rule-action">Ação</label>
+                <select id="rule-action">
+                  <option value="DROP">DROP (descartar silenciosamente)</option>
+                  <option value="REJECT">REJECT (rejeitar com aviso)</option>
+                  <option value="ACCEPT">ACCEPT (permitir)</option>
+                  <option value="LOG">LOG (somente registrar)</option>
+                </select>
+              </div>
+              <div class="form-field" id="reject-with-wrap" style="display: none;">
+                <label for="rule-reject-with">Modalidade REJECT</label>
+                <select id="rule-reject-with">
+                  <option value="">Automática</option>
+                  <option value="tcp-reset">tcp-reset (TCP)</option>
+                  <option value="icmp-port-unreachable">icmp-port-unreachable</option>
+                  <option value="icmp-host-unreachable">icmp-host-unreachable</option>
+                  <option value="icmp-admin-prohibited">icmp-admin-prohibited</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="rule-description">Descrição (opcional)</label>
+                <input type="text" id="rule-description" maxlength="140" placeholder="Ex.: Bloqueia Cliente 02 na porta 5000">
+              </div>
+            </div>
+
+            <div style="margin-top: 12px;">
+              <div style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 4px;">
+                Comando iptables equivalente (pré-visualização didática):
+              </div>
+              <pre class="code-block mono" id="rule-cmd-preview">iptables -I FORWARD 1 -j DROP</pre>
+            </div>
+
+            <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+              <button type="submit" class="btn btn-primary" id="btn-save-rule">Aplicar regra no iptables</button>
+              <button type="button" class="btn btn-secondary" id="btn-zero-counters">Zerar contadores</button>
+              <button type="button" class="btn btn-warning" id="btn-restore-rules">Restaurar configuração inicial</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Regras Ativas nas Cadeias do Laboratório</h3>
+            <span style="font-size: 12px; color: var(--text-muted);">Processamento sequencial de cima para baixo (First-Match)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ordem</th>
+                  <th>Cadeia</th>
+                  <th>Origem</th>
+                  <th>Destino</th>
+                  <th>Protocolo</th>
+                  <th>Porta</th>
+                  <th>Ação</th>
+                  <th>Pacotes</th>
+                  <th>Bytes</th>
+                  <th>Controles</th>
+                </tr>
+              </thead>
+              <tbody id="rules-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9.5 Conexões -->
+      <section class="section-view" id="section-connections">
+        <div class="alert alert-warn">
+          <strong>Atenção conceitual:</strong> uma conexão registrada como <span class="mono">ESTABLISHED</span> na tabela <span class="mono">conntrack</span> indica que o handshake ocorreu, mas <strong>não</strong> garante que a aplicação esteja conseguindo trocar mensagens neste instante (por exemplo, se uma regra <span class="mono">DROP</span> foi inserida posteriormente bloqueando novos pacotes da sessão).
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-green">
+            <div class="kpi-label">Conexões TCP estabelecidas</div>
+            <div class="kpi-value mono" id="conn-estab-count">0</div>
+          </div>
+          <div class="kpi-card kpi-amber">
+            <div class="kpi-label">Tentativas de conexão (SYN)</div>
+            <div class="kpi-value mono" id="conn-attempt-count">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total observado</div>
+            <div class="kpi-value mono" id="conn-total-count">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Tabela de Rastreamento de Conexões (conntrack)</h3>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer;">
+                <input type="checkbox" id="conn-include-mgmt"> Incluir tráfego administrativo (8080/8090)
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-conns">Atualizar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>IP de origem</th>
+                  <th>Porta de origem</th>
+                  <th>IP de destino</th>
+                  <th>Porta de destino</th>
+                  <th>Protocolo</th>
+                  <th>Estado observado</th>
+                  <th>Tempo restante</th>
+                </tr>
+              </thead>
+              <tbody id="connections-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9.6 Monitoramento -->
+      <section class="section-view" id="section-monitoring">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Monitoramento em Tempo Real (Contadores Reais do iptables)</h3>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; cursor: pointer;">
+                <input type="checkbox" id="mon-auto-refresh" checked> Atualização automática (2s)
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-mon">Coletar amostra</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" style="margin-bottom: 14px;">
+            <div class="kpi-card">
+              <div class="kpi-label">Pacotes processados (Acumulado)</div>
+              <div class="kpi-value mono" id="mon-total-pkts">0</div>
+              <div class="kpi-sub">Taxa atual: <span class="mono" id="mon-rate-pkts">0.00 pct/s</span></div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Bytes processados (Acumulado)</div>
+              <div class="kpi-value mono" id="mon-total-bytes">0</div>
+              <div class="kpi-sub">Taxa atual: <span class="mono" id="mon-rate-bytes">0.00 B/s</span></div>
+            </div>
+            <div class="kpi-card kpi-green">
+              <div class="kpi-label">Pacotes permitidos (Acumulado)</div>
+              <div class="kpi-value mono" id="mon-allowed-pkts">0</div>
+              <div class="kpi-sub">Regras ACCEPT efetivadas</div>
+            </div>
+            <div class="kpi-card kpi-red">
+              <div class="kpi-label">Pacotes bloqueados (Acumulado)</div>
+              <div class="kpi-value mono" id="mon-blocked-pkts">0</div>
+              <div class="kpi-sub">DROP + REJECT (sem dupla contagem)</div>
+            </div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="chart-box">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                <strong>Pacotes processados — Acumulado vs Permitidos/Bloqueados</strong>
+                <span class="badge badge-blue">Contador acumulado</span>
+              </div>
+              <svg id="chart-packets-svg" class="chart-svg" viewBox="0 0 420 170"></svg>
+            </div>
+
+            <div class="chart-box">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                <strong>Taxa por intervalo (Pacotes/s e Bytes/s)</strong>
+                <span class="badge badge-amber">Taxa por intervalo</span>
+              </div>
+              <svg id="chart-rate-svg" class="chart-svg" viewBox="0 0 420 170"></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9.7 Captura de Pacotes -->
+      <section class="section-view" id="section-capture">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Captura de Pacotes no Firewall (tcpdump)</h3>
+            <span id="cap-status-badge" class="badge badge-gray">Inativa</span>
+          </div>
+
+          <form id="capture-form" class="form-grid">
+            <div class="form-field">
+              <label for="cap-interface">Interface de rede</label>
+              <select id="cap-interface">
+                <option value="comparative">Comparar interfaces (entrada vs saída)</option>
+                <option value="any">Todas (any)</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="cap-ip">Filtro de IP / CIDR</label>
+              <input type="text" id="cap-ip" placeholder="Qualquer (ex.: {{ config.cliente01_ip }})">
+            </div>
+            <div class="form-field">
+              <label for="cap-protocol">Protocolo</label>
+              <select id="cap-protocol">
+                <option value="all">Todos</option>
+                <option value="tcp">TCP</option>
+                <option value="udp">UDP</option>
+                <option value="icmp">ICMP</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="cap-port">Porta</label>
+              <input type="number" id="cap-port" min="1" max="65535" placeholder="Qualquer (ex.: {{ config.chat_tcp_port }})">
+            </div>
+            <div class="form-field">
+              <label for="cap-max-packets">Máx. pacotes (1-200)</label>
+              <input type="number" id="cap-max-packets" min="1" max="200" value="50">
+            </div>
+            <div class="form-field">
+              <label for="cap-max-duration">Duração máx. (1-30s)</label>
+              <input type="number" id="cap-max-duration" min="1" max="30" value="15">
+            </div>
+          </form>
+
+          <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <button type="button" class="btn btn-success" id="btn-cap-start">Iniciar captura</button>
+            <button type="button" class="btn btn-danger" id="btn-cap-stop" disabled>Parar captura</button>
+            <button type="button" class="btn btn-secondary" id="btn-cap-refresh">Atualizar pacotes</button>
+            <span id="cap-pcap-links" style="display: inline-flex; gap: 6px; flex-wrap: wrap;"></span>
+          </div>
+          <div class="mono" id="cap-bpf-info" style="margin-top: 8px; font-size: 12px; color: var(--text-muted);">
+            Filtro BPF: —
+          </div>
+        </div>
+
+        <div id="capture-results-container"></div>
+      </section>
+
+      <!-- 9.8 Ferramentas de Diagnóstico -->
+      <section class="section-view" id="section-diagnostics">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Ferramentas de Diagnóstico (Executadas a partir do dispositivo selecionado)</h3>
+          </div>
+
+          <form id="diag-form" class="form-grid">
+            <div class="form-field">
+              <label for="diag-source">Dispositivo de origem</label>
+              <select id="diag-source">
+                {% for device in config.devices if device.role == 'client' %}<option value="{{ device.id }}">{{ device.name }} ({{ device.ip }})</option>{% endfor %}
+                <option value="firewall">Firewall Linux</option>
+                <option value="servidor">Servidor de Chat ({{ config.servidor_ip }})</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="diag-tool">Ferramenta</label>
+              <select id="diag-tool">
+                <option value="ping">Ping (ICMP)</option>
+                <option value="tcp">Teste de conexão TCP</option>
+                <option value="udp">Teste de comunicação UDP</option>
+                <option value="interfaces">Consulta de interfaces</option>
+                <option value="routes">Consulta de rotas</option>
+                <option value="rules">Consulta das regras (iptables)</option>
+                <option value="counters">Consulta dos contadores</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="diag-target">Dispositivo / IP de destino</label>
+              <select id="diag-target">
+                <option value="servidor">Servidor de Chat ({{ config.servidor_ip }})</option>
+                <option value="firewall">Firewall Linux</option>
+                {% for device in config.devices if device.role == 'client' %}<option value="{{ device.id }}">{{ device.name }} ({{ device.ip }})</option>{% endfor %}
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="diag-port">Porta (TCP/UDP)</label>
+              <input type="number" id="diag-port" min="1" max="65535" value="{{ config.chat_tcp_port }}">
+            </div>
+          </form>
+
+          <div style="margin-top: 12px;">
+            <button type="button" class="btn btn-primary" id="btn-run-diag">Executar diagnóstico</button>
+          </div>
+        </div>
+
+        <div class="card" id="diag-output-card">
+          <div class="card-header">
+            <h3 class="card-title">Resultado do Diagnóstico</h3>
+            <span id="diag-result-badge" class="badge badge-gray">Aguardando execução</span>
+          </div>
+          <pre class="code-block mono" id="diag-output-pre">Selecione a origem, o destino e a ferramenta acima e clique em "Executar diagnóstico".</pre>
+        </div>
+      </section>
+
+      <!-- 10. Experimentos -->
+      <section class="section-view" id="section-experiments">
+        <div class="alert alert-info">
+          <strong>Roteiro de Aulas Práticas:</strong> execute cada experimento observando os efeitos reais nos clientes de bate-papo, contadores de regras, conexões e capturas de pacotes. As respostas conceituais deverão ser discutidas e registradas por você.
+        </div>
+        <div class="experiments-grid">
+          {% for exp in experiments %}
+          <article class="experiment-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+              <span class="badge badge-blue">Experimento {{ exp.number }}</span>
+              <span style="font-size: 11px; color: var(--text-muted);">{{ exp.category }}</span>
+            </div>
+            <h3>{{ exp.title }}</h3>
+            <div><strong>Objetivo:</strong> {{ exp.objective }}</div>
+            <div>
+              <strong>Procedimento:</strong>
+              <ol>
+                {% for step in exp.procedure %}
+                <li>{{ step }}</li>
+                {% endfor %}
+              </ol>
+            </div>
+            <div>
+              <strong>O que observar:</strong>
+              <ul>
+                {% for obs in exp.observations %}
+                <li>{{ obs }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            <div style="margin-top: auto; padding-top: 6px;">
+              <button type="button" class="btn btn-secondary btn-sm exp-goto-btn" data-target-section="{{ exp.target_section }}">
+                Abrir seção relacionada
+              </button>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Configurações -->
+      <section class="section-view" id="section-settings">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Parâmetros e Estado Bruto do Kernel / iptables</h3>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-settings">Atualizar</button>
+          </div>
+          <div id="settings-summary" class="kpi-grid" style="margin-bottom: 12px;"></div>
+          <h4>Tabela de Rotas do Firewall</h4>
+          <pre class="code-block mono" id="settings-routes-pre" style="margin-bottom: 12px;"></pre>
+          <h4>Saída Atual de iptables (-L -v -n --line-numbers)</h4>
+          <pre class="code-block mono" id="settings-iptables-pre"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    window.__FW_CONFIG__ = {{ config | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
