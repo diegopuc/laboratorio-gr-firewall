@@ -2,7 +2,7 @@
 
 ## Laboratório em grupo na rede local
 
-No Linux, `bash iniciar-grupo.sh` executa primeiro `scripts/preparar-linux.sh`. Essa preparação solicita `sudo`, habilita o serviço Docker, adiciona o usuário atual ao grupo `docker` e torna executáveis os arquivos `.sh` do projeto. O acesso ao grupo `docker` concede privilégios equivalentes aos de administrador. Se o usuário acabou de ser adicionado ao grupo, execute `newgrp docker` no terminal e inicie novamente, ou saia e entre novamente na sessão.
+No Linux, `bash iniciar-grupo.sh` executa primeiro `scripts/preparar-linux.sh`. Essa preparação solicita `sudo`, habilita o serviço Docker, adiciona o usuário atual ao grupo `docker` e torna executáveis os arquivos `.sh` do projeto. O acesso ao grupo `docker` concede privilégios equivalentes aos de administrador. Se a sessão ainda não tiver recebido a permissão, o inicializador tenta executar o menu com o grupo atualizado automaticamente; se não conseguir, mostra o erro do Docker.
 
 Para administrar via SSH, escolha **5 - Controlar firewall pelo terminal** no menu do grupo. É possível listar regras e contadores, bloquear chat ou HTTPS por cliente, visualizar o comando, remover ou restaurar regras e consultar SNAT e eventos. A opção 10 captura cabeçalhos TCP do chat durante 20 segundos; a opção 11 acompanha remetentes e destinatários aos quais o servidor encaminhou mensagens. Nenhuma delas exibe o conteúdo. Um envio ao socket não comprova recebimento pelo destinatário. O painel gráfico é opcional, na opção 7.
 

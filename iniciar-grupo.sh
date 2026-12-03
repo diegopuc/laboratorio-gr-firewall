@@ -17,7 +17,13 @@ if [ -f compose.grupo.json ] && [ ! -L compose.grupo.json ] && [ ! -w compose.gr
 fi
 bash scripts/preparar-linux.sh .
 if ! DOCKER_API_VERSION="${CHATLAB_DOCKER_API_VERSION:-1.44}" docker info >/dev/null 2>&1; then
-  echo "Docker ainda não está acessível nesta sessão. Se você acabou de entrar no grupo docker, execute 'newgrp docker' e inicie novamente."
+  if command -v sg >/dev/null 2>&1 && sg docker -c 'DOCKER_API_VERSION="${CHATLAB_DOCKER_API_VERSION:-1.44}" docker info >/dev/null 2>&1'; then
+    echo "Permissão Docker ativada para este menu."
+    exec sg docker -c 'exec python3 scripts/menu_grupo.py --iniciar'
+  fi
+  echo "Não foi possível acessar o Docker, mesmo após verificar o grupo. Detalhes:"
+  DOCKER_API_VERSION="${CHATLAB_DOCKER_API_VERSION:-1.44}" docker info 2>&1 || true
+  echo "Verifique o serviço Docker e a permissão do usuário; não é possível concluir a inicialização automaticamente."
   exit 1
 fi
 python3 scripts/menu_grupo.py --iniciar
